@@ -30,6 +30,7 @@ ENV/
 node_modules/
 frontend/dist/
 frontend/build/
+*.tsbuildinfo
 .vite/
 *.local
 frontend/.env.local
