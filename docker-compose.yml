@@ -1,0 +1,52 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: circuitproof
+      POSTGRES_USER: circuitproof
+      POSTGRES_PASSWORD: circuitproof
+    volumes:
+      - circuitproof_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U circuitproof -d circuitproof"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      SECRET_KEY: change-this-in-production
+      DATABASE_URL: postgresql+psycopg://circuitproof:circuitproof@postgres:5432/circuitproof
+      ALLOWED_ORIGINS: http://localhost,http://127.0.0.1
+      GEMINI_API_KEY: ""
+      FIREBASE_PROJECT_ID: ""
+      FIREBASE_SERVICE_ACCOUNT_JSON: ""
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose:
+      - "8000"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        VITE_FIREBASE_API_KEY: "${VITE_FIREBASE_API_KEY:-}"
+        VITE_FIREBASE_AUTH_DOMAIN: "${VITE_FIREBASE_AUTH_DOMAIN:-}"
+        VITE_FIREBASE_PROJECT_ID: "${VITE_FIREBASE_PROJECT_ID:-}"
+        VITE_FIREBASE_STORAGE_BUCKET: "${VITE_FIREBASE_STORAGE_BUCKET:-}"
+        VITE_FIREBASE_MESSAGING_SENDER_ID: "${VITE_FIREBASE_MESSAGING_SENDER_ID:-}"
+        VITE_FIREBASE_APP_ID: "${VITE_FIREBASE_APP_ID:-}"
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  circuitproof_postgres:
