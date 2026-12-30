@@ -180,6 +180,8 @@ class Load(BaseComponent):
 
 
 class StaticGenerator(BaseComponent):
+    panel_watts: Optional[int] = Field(default=None, gt=0)
+    panel_count: Optional[int] = Field(default=None, gt=0)
     """Solar PV or inverter-based distributed generator."""
 
     component_type: Literal[ComponentType.STATIC_GENERATOR] = ComponentType.STATIC_GENERATOR
@@ -192,6 +194,9 @@ class StaticGenerator(BaseComponent):
 
 
 class BatteryStorage(BaseComponent):
+    storage_kind: Literal["lithium_ion", "flow_battery", "pumped_hydro", "flywheel"] = "lithium_ion"
+    head_m: Optional[float] = Field(default=None, gt=0)
+    round_trip_efficiency: float = Field(default=0.9, gt=0, le=1)
     component_type: Literal[ComponentType.BATTERY_STORAGE] = ComponentType.BATTERY_STORAGE
     bus_id: str
     p_mw: float = Field(default=0.0, description="Positive = discharging, Negative = charging")
@@ -324,7 +329,7 @@ class ElectricalNetwork(BaseModel):
             "generators": [g.engineering_dict() for g in sorted(self.generators, key=lambda x: x.id)],
             "transformers": [t.engineering_dict() for t in sorted(self.transformers, key=lambda x: x.id)],
             "cables": [c.engineering_dict() for c in sorted(self.cables, key=lambda x: x.id)],
-            "lines": [l.engineering_dict() for l in sorted(self.lines, key=lambda x: x.id)],
+            "lines": [line.engineering_dict() for line in sorted(self.lines, key=lambda x: x.id)],
             "loads": [ld.engineering_dict() for ld in sorted(self.loads, key=lambda x: x.id)],
             "static_generators": [s.engineering_dict() for s in sorted(self.static_generators, key=lambda x: x.id)],
             "battery_storages": [b.engineering_dict() for b in sorted(self.battery_storages, key=lambda x: x.id)],

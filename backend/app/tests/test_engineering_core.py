@@ -226,3 +226,36 @@ def test_parallel_transformer_compatibility():
     lf = run_load_flow(net)
     rep = analyze_transformers(net, lf)
     assert not rep.all_parallel_compatible
+
+
+def test_breaker_positions_reach_ac_model():
+    from app.engineering.load_flow.pandapower_adapter import build_pandapower_net
+
+    network = _sample_industrial_network()
+    network.circuit_breakers[1].closed = False
+    mapping = build_pandapower_net(network)
+    devices = mapping.net.switch.set_index("name")
+    assert devices.at["CB_LV_1", "et"] == "t"
+    assert devices.at["CB_LV_1", "bus"] == mapping.bus_idx["BUS_LV_MAIN"]
+    assert not devices.at["CB_FDR_1", "closed"]
+    assert devices.at["CB_FDR_1", "et"] == "l"
+    assert run_load_flow(network).status == "invalid_topology"
+    network.cables.append(network.cables[0].model_copy(update={"id": "CBL_PARALLEL"}))
+    assert validate_network(network).is_valid
+    network.circuit_breakers[1].bus_id = "BUS_MV"
+    assert any(e.code == "INVALID_DEVICE_TERMINAL" for e in validate_network(network).errors)
+
+
+def test_capacitive_import_balances_without_more_compensation():
+    from app.engineering.canonical_model.model import ShuntCapacitor
+    from app.engineering.cable_analysis.analyzer import analyze_cables
+
+    network = _sample_industrial_network()
+    network.shunt_capacitors.append(ShuntCapacitor(
+        id="CAP", name="Bank", voltage_level_kv=0.415,
+        bus_id="BUS_LV_MAIN", q_mvar=1.5,
+    ))
+    result = run_load_flow(network)
+    assert result.converged and result.power_balance.balanced
+    assert result.power_balance.total_grid_import_mvar < 0
+    assert analyze_cables(network, result).compensation is None

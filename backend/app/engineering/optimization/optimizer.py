@@ -139,8 +139,19 @@ def run_design_optimization(
         max_cbl_load = max((b.loading_percent for b in lf.branch_loadings), default=0.0)
 
         violations.extend(lf.voltage_violations)
-        violations.extend(lf.overloaded_transformers)
-        violations.extend(lf.overloaded_branches)
+        if not lf.power_balance or not lf.power_balance.balanced:
+            violations.append("Active or reactive power balance is unconfirmed.")
+        for tx in lf.transformer_loadings:
+            limit = min(spec.constraints.max_transformer_loading_percent, tx.max_allowed_loading_percent)
+            if tx.loading_percent > limit:
+                violations.append(f"{tx.transformer_id}: {tx.loading_percent:.6f}% exceeds {limit:g}%")
+        for branch in lf.branch_loadings:
+            limit = min(spec.constraints.max_cable_loading_percent, branch.max_allowed_loading_percent)
+            if branch.loading_percent > limit:
+                violations.append(f"{branch.branch_id}: {branch.loading_percent:.6f}% exceeds {limit:g}%")
+        for cable in cand.network.cables:
+            if cable.in_service and not cable.installation_method:
+                violations.append(f"{cable.id}: missing cable installation data.")
 
         if spec.economics.max_budget_usd is not None and cand.estimated_capex_usd > spec.economics.max_budget_usd:
             violations.append(

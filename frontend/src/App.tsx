@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { ChallengePage } from "./features/operations/ChallengePage";
 import { Layout } from "./components/Layout";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { NewProjectPage } from "./features/projects/NewProjectPage";
@@ -117,7 +118,7 @@ export const App: React.FC = () => {
   };
 
   const operation = (mode: React.ComponentProps<typeof EngineeringOperationsPage>["mode"]) => (
-    <EngineeringOperationsPage project={activeProject} mode={mode} onUpdated={refreshProjects} />
+    <EngineeringOperationsPage key={(activeProject?.id||"")+mode} project={activeProject} mode={mode} onUpdated={refreshProjects} />
   );
 
   return (
@@ -147,7 +148,7 @@ export const App: React.FC = () => {
         onToggleTheme={() => setDarkMode((value) => !value)}
       >
         <Routes>
-          <Route path="/" element={<DashboardPage project={activeProject} onRefreshProject={refreshProjects} onCreateDemo={createDemo} />} />
+          <Route path="/" element={<DashboardPage key={activeProject?.id} project={activeProject} onRefreshProject={refreshProjects} onCreateDemo={createDemo} />} />
           <Route path="/new-project" element={<NewProjectPage onProjectCreated={selectProject} onCreateDemo={createDemo} />} />
           <Route path="/requirements" element={<RequirementsPage project={activeProject} onSaved={refreshProjects} />} />
           <Route path="/architectures" element={<ArchitecturesPage project={activeProject} onUpdated={refreshProjects} />} />
@@ -158,6 +159,7 @@ export const App: React.FC = () => {
           <Route path="/optimization" element={operation("optimization")} />
           <Route path="/proofcheck" element={operation("proofcheck")} />
           <Route path="/repair" element={operation("repair")} />
+          <Route path="/challenge" element={<ChallengePage key={activeProject?.id} project={activeProject} refresh={refreshProjects} />} />
           <Route path="/scenarios" element={operation("scenarios")} />
           <Route path="/reports" element={operation("reports")} />
           <Route path="/history" element={operation("history")} />

@@ -224,6 +224,23 @@ def build_pandapower_net(network: ElectricalNetwork) -> PandapowerMapping:
                 et="t", closed=sw.closed, name=sw.id,
             )
 
+    # Preserve the actual terminal (including secondary-side breakers).
+    for cb in network.circuit_breakers:
+        if not cb.in_service:
+            continue
+        element = cb.protected_element_id
+        if element in mapping.line_idx:
+            et, index = "l", mapping.line_idx[element]
+        elif element in mapping.trafo_idx:
+            et, index = "t", mapping.trafo_idx[element]
+        else:
+            mapping.unsupported_notes.append(f"{cb.id}: breaker on {element} not represented.")
+            continue
+        pp.create_switch(
+            net, bus=mapping.bus_idx[cb.bus_id], element=index, et=et,
+            closed=cb.closed, type="CB", name=cb.id,
+        )
+
     mapping.assumptions.append(
         "Balanced 3-phase positive-sequence AC power flow representation (pandapower)."
     )

@@ -69,7 +69,7 @@ def analyze_cables(
     comp: Optional[ReactiveCompensationResult] = None
     if lf.converged and lf.power_balance and lf.power_balance.facility_power_factor is not None:
         p_kw = lf.power_balance.total_grid_import_mw * 1000.0
-        if p_kw > 0:
+        if p_kw > 0 and lf.power_balance.total_grid_import_mvar > 0:
             comp = calculate_capacitor_compensation(
                 active_power_kw=p_kw,
                 initial_pf=min(1.0, max(0.1, lf.power_balance.facility_power_factor)),

@@ -7,7 +7,7 @@ verification records while preserving independent valid evidence.
 
 from __future__ import annotations
 
-from typing import Dict, List, Set
+from typing import List, Set
 import networkx as nx
 from pydantic import BaseModel, Field
 
@@ -97,6 +97,12 @@ def build_dependency_dag(network: ElectricalNetwork) -> nx.DiGraph:
         g.add_edge(f"comp:{cap.id}", "analysis:load_flow", rel="reactive_compensation")
         g.add_edge(f"comp:{cap.id}", "analysis:economics", rel="equipment_cost")
 
+    for switch in network.switches:
+        for analysis in ("topology_check", "load_flow", "short_circuit", "contingency"):
+            g.add_edge(f"comp:{switch.id}", f"analysis:{analysis}", rel="switch_position")
+    for cap in network.shunt_capacitors:
+        g.add_edge(f"comp:{cap.id}", "analysis:contingency", rel="reactive_compensation")
+
     for cb in network.circuit_breakers:
         # Editing a breaker breaking_capacity_ka affects SC-001 & NET-003 & economics, NOT load flow!
         g.add_edge(f"comp:{cb.id}", "analysis:short_circuit", rel="breaker_duty_rating")
@@ -149,6 +155,18 @@ def compute_invalidation_diff(
         if node in old_dag:
             affected_nodes.update(nx.descendants(old_dag, node))
 
+    old_breakers = {b.id: b for b in previous_network.circuit_breakers}
+    new_breakers = {b.id: b for b in updated_network.circuit_breakers}
+    for cid in old_breakers.keys() | new_breakers.keys():
+        old, new = old_breakers.get(cid), new_breakers.get(cid)
+        if not old or not new or any(getattr(old, k) != getattr(new, k)
+                                     for k in ("closed", "in_service", "protected_element_id", "bus_id")):
+            for analysis in ("analysis:load_flow", "analysis:contingency"):
+                affected_nodes.add(analysis)
+                affected_nodes.update(nx.descendants(dag, analysis))
+    if (previous_network.frequency_hz, previous_network.sn_mva_base) != (
+            updated_network.frequency_hz, updated_network.sn_mva_base):
+        affected_nodes.update(dag.nodes)
     inv_analyses = sorted([n.split(":", 1)[1] for n in affected_nodes if n.startswith("analysis:")])
     pres_analyses = sorted([a for a in ALL_ANALYSES if a not in inv_analyses])
     inv_rules = sorted([n.split(":", 1)[1] for n in affected_nodes if n.startswith("rule:")])

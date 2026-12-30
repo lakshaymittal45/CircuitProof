@@ -1,530 +1,503 @@
-import React, { memo, useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect, useRef } from "react";
+import { Box, Download, Minus, Plus, Scan } from "lucide-react";
+import {PreviewForm} from "./ChangeReview";
+import type { Project,ElectricalNetwork } from "../../types/circuitproof";
 import {
-  Background,
-  Controls,
-  Handle,
-  Position,
-  ReactFlow,
-  type Edge,
-  type Node,
-  type NodeProps,
-  useNodesState,
-  useEdgesState,
-  type NodeChange,
-} from "@xyflow/react";
-import type { ElectricalNetwork } from "../../types/circuitproof";
+  axis,
+  H,
+  W,
+  colors,
+  demand,
+  fmt,
+  layout,
+  withProtection,
+  type Device,
+  type Drawing,
+} from "./networkDrawing";
+export { buildSingleLineGraph } from "./networkDrawing";
+import { DailyStudy } from "./DailyStudy";
 
-import "@xyflow/react/dist/style.css";
-
-const NODE_WIDTH = 210;
-const NODE_HEIGHT = 84;
-const X_SCALE = 1.35;
-const Y_SCALE = 1.1;
-
-interface DiagramNodeData extends Record<string, unknown> {
-  kind: string;
-  tag: string;
-  title: string;
-  subtitle: string;
-  detail?: string;
-  inactive?: boolean;
-  hasBreaker?: boolean;
-  symbolOpen?: boolean;
+function symbol({ data, raw }: Device) {
+  const contact = raw.closed === false ? "M0 -10L-13 7" : "M0 -10V10";
+  switch (data.kind) {
+    case "bus":
+      return <path d="M0 -31V31 M-23 0H184" strokeWidth="5" />;
+    case "source":
+      return (
+        <>
+          <circle r="16" />
+          <path d="M0 16V31 M-11 0 Q-6 -13 0 0 T11 0" />
+        </>
+      );
+    case "generator":
+      return (
+        <>
+          <circle r="16" />
+          <path d="M0 16V31" />
+          <text fill="currentColor" stroke="none" x="-6" y="6" fontSize="17">
+            G
+          </text>
+        </>
+      );
+    case "transformer":
+      return (
+        <>
+          <path d="M0 -31V-20M0 20V31" />
+          <circle cy="-8" r="12" />
+          <circle cy="8" r="12" />
+        </>
+      );
+    case "breaker":
+    case "switch":
+      return (
+        <>
+          <path d="M0 -31V-10M0 10V31" />
+          <path d={contact} />
+          <circle cy="-10" r="2" />
+          <circle cy="10" r="2" />
+          {data.kind === "breaker" && (
+            <rect x="-16" y="-16" width="32" height="32" />
+          )}
+        </>
+      );
+    case "load":
+      return <path d="M0 -31V-8 M-13 -8H13L0 14Z" />;
+    case "branch":
+      return <path d="M0 -31V31M-8 1L8 -15M-8 8L8 -8M-8 15L8 -1" />;
+    case "capacitor":
+      return (
+        <path d="M0 -31V-5M-14 -5H14M-14 5H14M0 5V17M-10 17H10M-6 22H6M-2 27H2" />
+      );
+    case "storage":
+      if (
+        raw.storage_kind === "pumped_hydro" ||
+        raw.storage_kind === "flywheel"
+      )
+        return (
+          <>
+            <circle r="16" />
+            <path d="M0 16V31" />
+            <text x="-13" y="4" fill="currentColor" stroke="none" fontSize="12">
+              M/G
+            </text>
+          </>
+        );
+      return (
+        <path d="M-15 -10H15M-7 -3H7M-15 4H15M-7 11H7M0 11V31M-15 -20H-7M-11 -24V-16" />
+      );
+    default:
+      return (
+        <path d="M-16 -16H16V16H-16ZM-16 16L16 -16M0 16V31M-12 -10H-3M-12 -6H-3M2 9q3 -6 6 0t6 0" />
+      );
+  }
 }
 
-type DiagramNode = Node<DiagramNodeData, "equipment">;
-
-interface Point {
-  x: number;
-  y: number;
+function download(name: string, content: string, type: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-
-const ElectricalSymbol: React.FC<{ data: DiagramNodeData }> = ({ data }) => (
-  <svg
-    className="sld-symbol"
-    viewBox="0 0 44 48"
-    role="img"
-    aria-label={`${data.tag} electrical symbol`}
-    data-symbol-kind={data.kind}
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    {data.kind === "source" && (
-      <>
-        <path d="M22 0v9M22 39v9" />
-        <circle cx="22" cy="24" r="13" />
-        <path d="M13 24c3-7 6 7 9 0s6 7 9 0" />
-      </>
-    )}
-    {data.kind === "bus" && <path d="M3 24h38" strokeWidth="5" />}
-    {data.kind === "transformer" && (
-      <>
-        <path d="M22 0v8M22 40v8" />
-        <circle cx="18" cy="19" r="9" />
-        <circle cx="26" cy="29" r="9" />
-      </>
-    )}
-    {data.kind === "branch" && data.hasBreaker && (
-      <>
-        <path d="M22 0v15M22 33v15" />
-        <rect x="14" y="15" width="16" height="18" rx="2" />
-        <path d="m17 29 10-12" />
-      </>
-    )}
-    {data.kind === "branch" && !data.hasBreaker && (
-      <>
-        <path d="M22 0v48" />
-        <path d="m12 18 7-7m0 15 7-7m0 15 7-7" />
-      </>
-    )}
-    {data.kind === "load" && (
-      <>
-        <path d="M22 0v12m0 24v12" />
-        <path d="M12 12h20L22 36 12 12Z" />
-      </>
-    )}
-    {data.kind === "generator" && (
-      <>
-        <path d="M22 0v7m0 34v7" />
-        <circle cx="22" cy="24" r="17" />
-        <text x="22" y="28" textAnchor="middle" className="sld-symbol__text">G</text>
-      </>
-    )}
-    {data.kind === "renewable" && (
-      <>
-        <path d="M22 0v7m0 34v7" />
-        <rect x="6" y="7" width="32" height="34" rx="2" />
-        <path d="M11 17h9m-9 5h9m3 8c2-6 4 6 7 0s4 6 7 0" />
-      </>
-    )}
-    {data.kind === "storage" && (
-      <>
-        <path d="M22 0v14m0 20v14" />
-        <path d="M13 15h18M17 22h10M17 27h10M13 33h18" />
-        <path d="M34 17v6m-3-3h6m-6 10h6" />
-      </>
-    )}
-    {data.kind === "capacitor" && (
-      <>
-        <path d="M22 0v18m0 12v18M10 18h24M10 30h24" />
-      </>
-    )}
-    {data.kind === "switch" && (
-      <>
-        <path d="M0 24h13m18 0h13" />
-        <circle cx="13" cy="24" r="2" />
-        <circle cx="31" cy="24" r="2" />
-        <path d={data.symbolOpen ? "m13 24 13-9" : "M13 24h18"} />
-      </>
-    )}
-    <title>{data.tag}</title>
-  </svg>
-);
-
-const equipmentNode = memo(({ data }: NodeProps<DiagramNode>) => (
-  <div className={`sld-node sld-node--${data.kind}${data.inactive ? " sld-node--inactive" : ""}`}>
-    <Handle id="target-top" type="target" position={Position.Top} />
-    <Handle id="source-top" type="source" position={Position.Top} />
-    <Handle id="target-right" type="target" position={Position.Right} />
-    <Handle id="source-right" type="source" position={Position.Right} />
-    <Handle id="target-bottom" type="target" position={Position.Bottom} />
-    <Handle id="source-bottom" type="source" position={Position.Bottom} />
-    <Handle id="target-left" type="target" position={Position.Left} />
-    <Handle id="source-left" type="source" position={Position.Left} />
-    <div className="sld-node__symbol">
-      <ElectricalSymbol data={data} />
-    </div>
-    <div className="sld-node__content">
-      <div className="sld-node__heading">
-        <span className="sld-node__tag">{data.tag}</span>
-        {data.inactive && <span className="sld-node__state">STANDBY</span>}
-      </div>
-      <div className="sld-node__title" title={data.title}>{data.title}</div>
-      <div className="sld-node__subtitle">{data.subtitle}</div>
-      {data.detail && <div className="sld-node__detail">{data.detail}</div>}
-    </div>
-  </div>
-));
-equipmentNode.displayName = "EquipmentNode";
-
-const nodeTypes = { equipment: equipmentNode };
-
-function voltageLabel(voltageKv: number): string {
-  return voltageKv < 1 ? `${Math.round(voltageKv * 1000)} V` : `${voltageKv} kV`;
+function schedule(n: ElectricalNetwork, nodes: Device[]) {
+  const rows = [
+    [
+      "Network",
+      "Version",
+      "ID",
+      "Equipment",
+      "Type",
+      "Rating",
+      "Details",
+      "Service",
+      "Bus / From",
+      "To",
+      "Protected item",
+    ],
+    ...nodes.map(({ raw: r, data: d }) => [
+      n.network_id,
+      n.version,
+      r.id,
+      r.name,
+      d.tag,
+      d.rating,
+      d.detail,
+      r.in_service === false ? "Out" : "In",
+      r.bus_id ?? r.hv_bus_id ?? r.from_bus_id,
+      r.lv_bus_id ?? r.to_bus_id ?? r.element_id,
+      r.protected_element_id,
+    ]),
+  ];
+  const csv = rows
+    .map((row) =>
+      row
+        .map(
+          (v) =>
+            '"' +
+            String(v ?? "")
+              .replace(/^[=+@-]/, "'$&")
+              .replace(/"/g, '""') +
+            '"',
+        )
+        .join(","),
+    )
+    .join("\r\n");
+  download(
+    n.network_id + "-equipment.csv",
+    "\ufeff" + csv,
+    "text/csv;charset=utf-8",
+  );
 }
-
-function componentCenter(component: any, fallback: Point): Point {
-  const display = component.display;
-  if (!display || (display.x === 0 && display.y === 0)) return fallback;
-  return { x: display.x * X_SCALE, y: display.y * Y_SCALE };
-}
-
-function nodePosition(center: Point): Point {
-  return { x: center.x - NODE_WIDTH / 2, y: center.y - NODE_HEIGHT / 2 };
-}
-
-function addNode(
-  nodes: DiagramNode[],
-  id: string,
-  center: Point,
-  data: DiagramNodeData,
-): void {
-  nodes.push({ id, type: "equipment", position: nodePosition(center), data });
-}
-
-function connectionEdge(
-  id: string,
-  source: string,
-  target: string,
-  label?: string,
-  options: {
-    sourceHandle?: string;
-    targetHandle?: string;
-    inactive?: boolean;
-    tie?: boolean;
-  } = {},
-): Edge {
-  return {
-    id,
-    source,
-    target,
-    sourceHandle: options.sourceHandle || (options.tie ? "source-right" : "source-bottom"),
-    targetHandle: options.targetHandle || (options.tie ? "target-left" : "target-top"),
-    type: "smoothstep",
-    label,
-    labelStyle: { fill: "#475569", fontSize: 10, fontWeight: 600 },
-    labelBgStyle: { fill: "#ffffff", fillOpacity: 0.96 },
-    labelBgPadding: [6, 3],
-    labelBgBorderRadius: 4,
-    style: {
-      stroke: options.inactive ? "#94a3b8" : options.tie ? "#0ea5e9" : "#64748b",
-      strokeWidth: options.tie ? 2 : 1.8,
-      strokeDasharray: options.inactive ? "5 4" : undefined,
-    },
-  };
-}
-
-function equipmentProtection(network: ElectricalNetwork, elementId: string): string {
-  const breaker = network.circuit_breakers.find((item: any) => item.protected_element_id === elementId);
-  const relay = network.protection_relays.find((item: any) => item.protected_element_id === elementId);
-  const details = [];
-  if (breaker) details.push(`${breaker.breaking_capacity_ka} kA breaker`);
-  if (relay) details.push(`Relay TMS ${relay.tms}`);
-  return details.join(" · ");
-}
-
-export function buildSingleLineGraph(network: ElectricalNetwork): {
-  nodes: DiagramNode[];
-  edges: Edge[];
-} {
-  const nodes: DiagramNode[] = [];
-  const edges: Edge[] = [];
-  const busCenters = new Map<string, Point>();
-
-  network.buses.forEach((bus: any, index) => {
-    const fallback = {
-      x: (220 + (index % 3) * 280) * X_SCALE,
-      y: (120 + Math.floor(index / 3) * 180) * Y_SCALE,
-    };
-    const center = componentCenter(bus, fallback);
-    busCenters.set(bus.id, center);
-    addNode(nodes, `bus:${bus.id}`, center, {
-      kind: "bus",
-      tag: bus.bus_type === "slack" ? "INCOMER BUS" : "BUSBAR",
-      title: bus.name || bus.id,
-      subtitle: `${bus.id} · ${voltageLabel(bus.voltage_level_kv)}`,
-      detail: bus.is_critical_bus ? "Critical distribution bus" : undefined,
-      inactive: !bus.in_service,
-    });
-  });
-
-  const fallbackForBus = (busId: string): Point => {
-    const center = busCenters.get(busId);
-    return center || { x: 220 * X_SCALE, y: 120 * Y_SCALE };
-  };
-
-  network.grid_sources.forEach((source: any, index) => {
-    const busCenter = fallbackForBus(source.bus_id);
-    const fallback = { x: busCenter.x, y: busCenter.y - 180 * Y_SCALE - index * 90 };
-    const center = componentCenter(source, fallback);
-    addNode(nodes, `source:${source.id}`, center, {
-      kind: "source",
-      tag: "UTILITY",
-      title: source.name || source.id,
-      subtitle: `${voltageLabel(source.voltage_level_kv)} supply`,
-      detail: source.s_sc_max_mva ? `${source.s_sc_max_mva} MVA fault level` : "Fault level not specified",
-      inactive: !source.in_service,
-    });
-    edges.push(connectionEdge(
-      `edge:source:${source.id}`,
-      `source:${source.id}`,
-      `bus:${source.bus_id}`,
-      "Utility supply",
-      { sourceHandle: "source-bottom", targetHandle: "target-top", inactive: !source.in_service },
-    ));
-  });
-
-  network.transformers.forEach((transformer: any, index) => {
-    const hv = fallbackForBus(transformer.hv_bus_id);
-    const lv = fallbackForBus(transformer.lv_bus_id);
-    const fallback = { x: (hv.x + lv.x) / 2, y: (hv.y + lv.y) / 2 };
-    const center = componentCenter(transformer, fallback);
-    addNode(nodes, `transformer:${transformer.id}`, center, {
-      kind: "transformer",
-      tag: `TRANSFORMER ${index + 1}`,
-      title: transformer.name || transformer.id,
-      subtitle: `${transformer.sn_mva} MVA · ${transformer.vn_hv_kv}/${transformer.vn_lv_kv} kV`,
-      detail: [`${transformer.vk_percent}% impedance`, equipmentProtection(network, transformer.id)]
-        .filter(Boolean)
-        .join(" · "),
-      hasBreaker: network.circuit_breakers.some((item: any) => item.protected_element_id === transformer.id),
-      inactive: !transformer.in_service,
-    });
-    edges.push(connectionEdge(
-      `edge:transformer-hv:${transformer.id}`,
-      `bus:${transformer.hv_bus_id}`,
-      `transformer:${transformer.id}`,
-      undefined,
-      { sourceHandle: "source-bottom", targetHandle: "target-top", inactive: !transformer.in_service },
-    ));
-    edges.push(connectionEdge(
-      `edge:transformer-lv:${transformer.id}`,
-      `transformer:${transformer.id}`,
-      `bus:${transformer.lv_bus_id}`,
-      undefined,
-      { sourceHandle: "source-bottom", targetHandle: "target-top", inactive: !transformer.in_service },
-    ));
-  });
-
-  [...network.cables, ...network.lines].forEach((branch: any) => {
-    const from = fallbackForBus(branch.from_bus_id);
-    const to = fallbackForBus(branch.to_bus_id);
-    const center = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
-    const branchKind = network.cables.includes(branch) ? "cable" : "line";
-    addNode(nodes, `branch:${branch.id}`, center, {
-      kind: "branch",
-      tag: branchKind === "cable" ? "CABLE FEEDER" : "LINE FEEDER",
-      title: branch.name || branch.id,
-      subtitle: `${branch.length_km} km · ${branch.parallel_runs || 1} run(s)`,
-      detail: [`${branch.max_i_ka} kA ampacity`, equipmentProtection(network, branch.id)]
-        .filter(Boolean)
-        .join(" · "),
-      hasBreaker: network.circuit_breakers.some((item: any) => item.protected_element_id === branch.id),
-      inactive: !branch.in_service,
-    });
-    edges.push(connectionEdge(
-      `edge:branch-from:${branch.id}`,
-      `bus:${branch.from_bus_id}`,
-      `branch:${branch.id}`,
-      undefined,
-      { sourceHandle: "source-bottom", targetHandle: "target-top", inactive: !branch.in_service },
-    ));
-    edges.push(connectionEdge(
-      `edge:branch-to:${branch.id}`,
-      `branch:${branch.id}`,
-      `bus:${branch.to_bus_id}`,
-      undefined,
-      { sourceHandle: "source-bottom", targetHandle: "target-top", inactive: !branch.in_service },
-    ));
-  });
-
-  network.loads.forEach((load: any, index) => {
-    const bus = fallbackForBus(load.bus_id);
-    const fallback = { x: bus.x + ((index % 2) * 220 - 110), y: bus.y + 170 * Y_SCALE };
-    const center = componentCenter(load, fallback);
-    addNode(nodes, `load:${load.id}`, center, {
-      kind: "load",
-      tag: load.is_critical ? "CRITICAL LOAD" : "FACILITY LOAD",
-      title: load.name || load.id,
-      subtitle: `${(load.p_mw * 1000).toLocaleString()} kW · PF ${load.power_factor}`,
-      detail: load.q_mvar ? `${load.q_mvar} MVAr reactive demand` : undefined,
-      inactive: !load.in_service,
-    });
-    edges.push(connectionEdge(
-      `edge:load:${load.id}`,
-      `bus:${load.bus_id}`,
-      `load:${load.id}`,
-      undefined,
-      { sourceHandle: "source-bottom", targetHandle: "target-top", inactive: !load.in_service },
-    ));
-  });
-
-  const addBusAttachment = (
-    component: any,
-    kind: string,
-    tag: string,
-    subtitle: string,
-    detail: string,
-    index: number,
-    sourceToBus: boolean,
-  ) => {
-    const bus = fallbackForBus(component.bus_id);
-    const side = index % 2 === 0 ? 1 : -1;
-    const fallback = { x: bus.x + side * 250, y: bus.y + (index % 3) * 110 };
-    const center = componentCenter(component, fallback);
-    const componentNodeId = `${kind}:${component.id}`;
-    addNode(nodes, componentNodeId, center, {
-      kind,
-      tag,
-      title: component.name || component.id,
-      subtitle,
-      detail,
-      hasBreaker: network.circuit_breakers.some((item: any) => item.protected_element_id === component.id),
-      inactive: !component.in_service,
-    });
-    const componentOnLeft = center.x < bus.x;
-    edges.push(connectionEdge(
-      `edge:attachment:${component.id}`,
-      sourceToBus ? componentNodeId : `bus:${component.bus_id}`,
-      sourceToBus ? `bus:${component.bus_id}` : componentNodeId,
-      undefined,
-      {
-        sourceHandle: componentOnLeft ? "source-right" : "source-left",
-        targetHandle: componentOnLeft ? "target-left" : "target-right",
-        inactive: !component.in_service,
-      },
-    ));
-  };
-
-  network.generators.forEach((generator: any, index) => {
-    addBusAttachment(
-      generator,
-      "generator",
-      generator.is_backup_only ? "BACKUP GENERATOR" : "GENERATOR",
-      `${generator.sn_mva} MVA · ${generator.gen_type}`,
-      generator.in_service ? "In service" : "Standby source",
-      index,
-      true,
+type Props = {
+  drawing: Drawing;
+  selected: string;
+  select: (id: string) => void;
+};
+const shorten = (s: string, max: number) =>
+  s.length > max ? s.slice(0, max - 1) + "…" : s;
+function Sheet({
+  drawing: d,
+  selected,
+  select,
+  block,
+  zoom,
+  title,
+}: Props & { block: boolean; zoom: number; title: string }) {
+  const ref = useRef<SVGSVGElement>(null);
+  const label = block ? "Block diagram" : "Single-line diagram";
+  const w = Math.max(d.width, 325),
+    h = d.height + 62;
+  function save() {
+    const svg = ref.current!.cloneNode(true) as SVGSVGElement;
+    svg.setAttribute("width", String(w));
+    svg.setAttribute("height", String(h));
+    svg.removeAttribute("style");
+    download(
+      label + ".svg",
+      new XMLSerializer().serializeToString(svg),
+      "image/svg+xml",
     );
-  });
-
-  network.static_generators.forEach((generator: any, index) => {
-    addBusAttachment(
-      generator,
-      "renewable",
-      generator.source_kind === "solar_pv" ? "SOLAR PV" : "INVERTER SOURCE",
-      `${(generator.p_mw * 1000).toLocaleString()} kW · ${generator.source_kind}`,
-      "Distributed generation",
-      index,
-      true,
-    );
-  });
-
-  network.battery_storages.forEach((battery: any, index) => {
-    addBusAttachment(
-      battery,
-      "storage",
-      "BATTERY STORAGE",
-      `${(battery.max_p_mw * 1000).toLocaleString()} kW · ${battery.max_e_mwh} MWh`,
-      `State of charge ${battery.soc_percent}%`,
-      index,
-      true,
-    );
-  });
-
-  network.shunt_capacitors.forEach((capacitor: any, index) => {
-    addBusAttachment(
-      capacitor,
-      "capacitor",
-      "CAPACITOR BANK",
-      `${(capacitor.q_mvar * 1000).toLocaleString()} kvar`,
-      `${capacitor.steps} step(s)`,
-      index,
-      false,
-    );
-  });
-
-  network.switches.forEach((switchgear: any) => {
-    if (switchgear.element_type !== "bus" || !busCenters.has(switchgear.element_id)) return;
-    const from = fallbackForBus(switchgear.bus_id);
-    const to = fallbackForBus(switchgear.element_id);
-    const center = componentCenter(switchgear, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 - 70 });
-    const switchNodeId = `switch:${switchgear.id}`;
-    addNode(nodes, switchNodeId, center, {
-      kind: "switch",
-      tag: switchgear.switch_type === "TIE" ? "BUS TIE" : "SWITCH",
-      title: switchgear.name || switchgear.id,
-      subtitle: `${switchgear.closed ? "Closed" : "Open"} · ${voltageLabel(switchgear.voltage_level_kv)}`,
-      detail: switchgear.closed ? "Connected bus sections" : "Bus sections isolated",
-      symbolOpen: !switchgear.closed,
-      inactive: !switchgear.closed,
-    });
-    edges.push(connectionEdge(
-      `edge:switch-from:${switchgear.id}`,
-      `bus:${switchgear.bus_id}`,
-      switchNodeId,
-      undefined,
-      { sourceHandle: "source-right", targetHandle: "target-left", tie: true, inactive: !switchgear.closed },
-    ));
-    edges.push(connectionEdge(
-      `edge:switch-to:${switchgear.id}`,
-      switchNodeId,
-      `bus:${switchgear.element_id}`,
-      undefined,
-      { sourceHandle: "source-right", targetHandle: "target-left", tie: true, inactive: !switchgear.closed },
-    ));
-  });
-
-  return { nodes, edges };
-}
-
-export const SingleLineDiagram: React.FC<{ network: ElectricalNetwork; onSaveLayout?: (nodes: Node[]) => Promise<void> }> = ({ network, onSaveLayout }) => {
-  const graph = useMemo(() => buildSingleLineGraph(network), [network]);
-  const [nodes, setNodes, onNodesChange] = useNodesState(graph.nodes);
-  const [edges, , onEdgesChange] = useEdgesState(graph.edges);
-  const [saving, setSaving] = useState(false);
-  const equipmentCount =
-    network.transformers.length +
-    network.cables.length +
-    network.lines.length +
-    network.loads.length +
-    network.generators.length +
-    network.static_generators.length +
-    network.battery_storages.length;
-
+  }
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex flex-wrap gap-2">
-          <span className="sld-legend"><i className="sld-legend__line" /> Energized connection</span>
-          <span className="sld-legend"><i className="sld-legend__line sld-legend__line--standby" /> Standby / open</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-slate-500">
-          <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 font-medium text-sky-800">Electrical single-line symbols · labels show ratings and state</span>
-          <span>{network.buses.length} buses · {equipmentCount} connected equipment · {network.circuit_breakers.length} breakers</span>
-        </div>
+    <section className="min-w-0 rounded-xl border border-slate-300 bg-white overflow-hidden">
+      <header className="flex items-center justify-between bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-800">
+        {label}
+        <button
+          onClick={save}
+          className="flex items-center gap-1 text-xs text-sky-700"
+          aria-label={"Download " + label}
+        >
+          <Download size={15} />
+          SVG
+        </button>
+      </header>
+      <div
+        className="overflow-auto h-[62vh]"
+        data-drawing
+        onScroll={(event) => {
+          const pane = event.currentTarget;
+          pane.parentElement?.parentElement
+            ?.querySelectorAll<HTMLElement>("[data-drawing]")
+            .forEach((peer) => {
+              if (peer !== pane) {
+                peer.scrollLeft = pane.scrollLeft;
+                peer.scrollTop = pane.scrollTop;
+              }
+            });
+        }}
+        style={{
+          background:
+            "radial-gradient(#d7e3ee 0.8px,transparent 1px) 0 0 / 16px 16px",
+        }}
+      >
+        <svg
+          ref={ref}
+          className="mx-auto"
+          role="group"
+          aria-label={label}
+          viewBox={`0 0 ${w} ${h}`}
+          style={{ width: zoom ? w * zoom : "100%", maxWidth: "none" }}
+          fontFamily="Arial, sans-serif"
+        >
+          <text x="15" y="19" fontSize="13" fontWeight="bold" fill="#173958">
+            {label} · Review
+          </text>
+          <text x="15" y="37" fontSize="12" fill="#536881">
+            {shorten(title, Math.floor(w / 8) - 3)}
+          </text>
+          <g transform="translate(0 45)">
+            {d.wires.map((wire, i) => (
+              <polyline
+                key={i}
+                points={wire.points.map((p) => p.x + "," + p.y).join(" ")}
+                fill="none"
+                stroke={wire.inactive ? "#8998a8" : "#334d64"}
+                strokeWidth="2"
+                strokeDasharray={wire.inactive ? "6 4" : undefined}
+              />
+            ))}
+            {d.nodes.map((n) => {
+              const { data: a, raw: r } = n,
+                color = a.inactive ? "#64748b" : colors[a.kind];
+              const state =
+                r.in_service === false
+                  ? "OUT · "
+                  : r.closed === false
+                    ? "OPEN · "
+                    : "";
+              const heading = state + r.id;
+              const detail =
+                block || a.kind === "bus" ? a.rating : a.detail || a.tag;
+              return (
+                <g
+                  key={n.id}
+                  transform={`translate(${n.x} ${n.y})`}
+                  onClick={() => select(n.id)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      select(n.id);
+                    }
+                  }}
+                  aria-label={heading}
+                  style={{ cursor: "pointer" }}
+                >
+                  <title>{[r.name, a.rating, a.detail].join(" · ")}</title>
+                  <rect
+                    width={W}
+                    height={H}
+                    rx="7"
+                    strokeWidth="2"
+                    stroke={
+                      selected === n.id ? "#0ea5e9" : block ? color : "none"
+                    }
+                    fill={
+                      selected === n.id
+                        ? "#def3ff"
+                        : block
+                          ? "#f8fafc"
+                          : "transparent"
+                    }
+                  />
+                  {block ? (
+                    <rect width="6" height={H} rx="3" fill={color} />
+                  ) : (
+                    <g
+                      transform={`translate(${axis} 31)`}
+                      color={color}
+                      stroke="currentColor"
+                      strokeWidth="2.3"
+                      fill="none"
+                    >
+                      {symbol(n)}
+                    </g>
+                  )}
+                  <g
+                    transform={block ? "translate(15 0)" : "translate(55 0)"}
+                    fontSize="13"
+                  >
+                    <text y="19" fill={color} fontWeight="bold">
+                      {shorten(heading, block ? 25 : 20)}
+                    </text>
+                    {(block || a.kind !== "bus") && (
+                      <text y="37" fill="#173958">
+                        {shorten(
+                          block ? a.tag + " · " + (r.name || r.id) : a.rating,
+                          block ? 29 : 25,
+                        )}
+                      </text>
+                    )}
+                    <text
+                      y="54"
+                      fill="#435972"
+                      fontSize="12"
+                      textLength={
+                        detail.length > (block ? 31 : 26)
+                          ? block
+                            ? 205
+                            : 170
+                          : undefined
+                      }
+                      lengthAdjust="spacingAndGlyphs"
+                    >
+                      {detail}
+                    </text>
+                  </g>
+                </g>
+              );
+            })}
+          </g>
+        </svg>
       </div>
-      <div className="sld-canvas">
-        {graph.nodes.length === 0 ? (
-          <div className="sld-empty">This network has no modeled electrical components yet.</div>
-        ) : (
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            nodeTypes={nodeTypes}
-            fitView
-            fitViewOptions={{ padding: 0.16, minZoom: 0.35, maxZoom: 1 }}
-            minZoom={0.2}
-            maxZoom={1.5}
-            nodesDraggable={Boolean(onSaveLayout)}
-            nodesConnectable={false}
-            elementsSelectable={false}
-            proOptions={{ hideAttribution: true }}
+    </section>
+  );
+}
+
+export function SingleLineDiagram({
+  network: n,
+  archId, project, refresh,
+}: {
+  project?:Project;refresh?:()=>void;
+  archId: string;
+  network: ElectricalNetwork;
+}) {
+  const graph = useMemo(() => withProtection(n), [n]);
+  const [drawing, setDrawing] = useState<Drawing>();
+  const [error, setError] = useState(false);
+  const [mode, setMode] = useState("Compare");
+  const [zoom, setZoom] = useState(1);
+  const [selected, select] = useState("");
+  useEffect(() => {
+    let active = true;
+    setDrawing(undefined);
+    setError(false);
+    select("");
+    if (graph.nodes.length)
+      layout(graph)
+        .then((d) => {
+          if (active) setDrawing(d);
+        })
+        .catch(() => {
+          if (active) setError(true);
+        });
+    return () => {
+      active = false;
+    };
+  }, [graph]);
+  const { p, q, s, pf } = demand(n.loads);
+  const item = graph.nodes.find((d) => d.id === selected);
+  const title = n.name + " · v" + n.version + " · " + n.frequency_hz + " Hz";
+  const buttons =
+    "flex items-center gap-1 rounded-md border border-slate-300 bg-white text-slate-700 px-3 py-2 hover:border-sky-500";
+  if (!graph.nodes.length)
+    return <p>No modeled equipment in this candidate.</p>;
+  return (
+    <div className="space-y-3 text-xs">
+      <div className="grid grid-cols-2 gap-3 rounded-xl bg-[#102d44] p-4 text-white md:grid-cols-4">
+        {[
+          ["Demand", fmt(p) + " kW"],
+          ["Reactive demand", fmt(q) + " kvar"],
+          ["Apparent demand", fmt(s) + " kVA"],
+          ["Load PF", fmt(pf) + (q < 0 ? " leading" : q > 0 ? " lagging" : "")],
+        ].map(([k, v]) => (
+          <div key={k}>
+            <div className="text-sky-200">{k}</div>
+            <strong className="text-lg tabular-nums">{v}</strong>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2 items-center">
+        {["Compare", "Single-line", "Blocks", "3D"].map((m) => (
+          <button
+            key={m}
+            onClick={() => setMode(m)}
+            aria-pressed={mode === m}
+            className={
+              mode === m
+                ? "flex items-center gap-1 rounded-md bg-sky-700 px-3 py-2 text-white"
+                : buttons
+            }
           >
-            <Background color="#cbd5e1" gap={22} size={1} />
-            <Controls showInteractive={false} />
-          </ReactFlow>
+            {m === "3D" && <Box size={15} />}
+            {m}
+          </button>
+        ))}
+        {mode !== "3D" && (
+          <>
+            {[false, true].map((plus) => (
+              <button
+                key={String(plus)}
+                className={buttons}
+                aria-label={plus ? "Zoom in" : "Zoom out"}
+                onClick={() =>
+                  setZoom(
+                    Math.max(
+                      0.25,
+                      Math.min(3, (zoom || 1) + (plus ? 0.25 : -0.25)),
+                    ),
+                  )
+                }
+              >
+                {plus ? <Plus size={15} /> : <Minus size={15} />}
+              </button>
+            ))}
+            <button className={buttons} onClick={() => setZoom(0)}>
+              <Scan size={15} />
+              Fit width
+            </button>
+          </>
+        )}
+        <button
+          className={buttons + " ml-auto"}
+          onClick={() => schedule(n, graph.nodes)}
+        >
+          <Download size={15} />
+          Equipment CSV
+        </button>
+      </div>
+      {graph.warnings.map((w) => (
+        <p key={w} role="alert" className="text-amber-700">
+          {w}
+        </p>
+      ))}
+      <div className="flex flex-wrap items-center gap-3">
+        <select
+          className="max-w-full rounded border border-slate-300 bg-white p-2 text-slate-800"
+          aria-label="Inspect equipment"
+          value={selected}
+          onChange={(e) => select(e.target.value)}
+        >
+          <option value="">Inspect equipment ({graph.nodes.length})</option>
+          {graph.nodes.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.raw.id} · {d.data.tag}
+            </option>
+          ))}
+        </select>
+        {item ? (
+          <span className="flex-1">
+            <b>{item.raw.name}</b> · {item.data.rating} {item.data.detail}{" "}
+            {item.raw.in_service === false && " · Out of service"}
+          </span>
+        ) : (
+          <span>
+            Select a symbol or block to see its ratings. Dashed links mark open
+            or inactive equipment.
+          </span>
         )}
       </div>
-      {onSaveLayout && <div className="flex justify-end"><button disabled={saving} onClick={async () => { setSaving(true); try { await onSaveLayout(nodes); } finally { setSaving(false); } }} className="rounded bg-sky-600 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">{saving ? "Saving layout…" : "Save diagram layout"}</button></div>}
-      <p className="text-[11px] text-slate-500">
-        This view shows electrical connectivity, not physical equipment placement. A 3D layout needs verified site coordinates and equipment dimensions, which are not part of this network model. Do not use this visual aid as an approved construction drawing.
+      {item&&project&&refresh&&<PreviewForm key={item.id} project={project} refresh={refresh} device={item}/>}
+      {error ? (
+        <p role="alert">
+          Diagram layout failed. Equipment data is still available above.
+        </p>
+      ) : !drawing ? (
+        <p>Routing conductors…</p>
+      ) : mode === "3D" ? (
+        <DailyStudy {...{ archId, drawing, selected, select }} />
+      ) : (
+        <div
+          className={mode === "Compare" ? "grid gap-3 lg:grid-cols-2" : "grid"}
+        >
+          {mode !== "Blocks" && (
+            <Sheet
+              {...{ drawing, selected, select, zoom, title }}
+              block={false}
+            />
+          )}
+          {mode !== "Single-line" && (
+            <Sheet {...{ drawing, selected, select, zoom, title }} block />
+          )}
+        </div>
+      )}
+      <p>
+        Demand includes in-service loads with demand factors, before generation,
+        compensation and losses. Nominal currents assume balanced three-phase
+        loads. These views show model connectivity only. Confirm energization
+        with a solved study. Equipment positions are illustrative.
       </p>
     </div>
   );
-};
+}

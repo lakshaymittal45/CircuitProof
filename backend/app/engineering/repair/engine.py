@@ -133,7 +133,7 @@ def generate_repair_proposals(
         if len(network.transformers) == 1:
             ref_tx = network.transformers[0]
             # Pick a catalog unit matching ref_tx or next larger if N-1 needs full load
-            total_mw = sum(l.p_mw * l.demand_factor for l in network.loads if l.in_service)
+            total_mw = sum(load.p_mw * load.demand_factor for load in network.loads if load.in_service)
             req_kva = (total_mw * 1000.0 / max(spec.load_power_factor, 0.7)) / (spec.constraints.max_transformer_loading_percent / 100.0)
             chosen_tx = next((t for t in tx_catalog if t.rated_capacity >= req_kva), tx_catalog[-1])
             cand = deepcopy(network)
@@ -282,8 +282,8 @@ def generate_repair_proposals(
     if "LF-006" in failed_codes:
         lv_buses = [b for b in network.buses if b.voltage_level_kv < 1.0]
         target_bus = lv_buses[0] if lv_buses else network.buses[-1]
-        total_p_mw = sum(l.p_mw * l.demand_factor for l in network.loads if l.in_service)
-        total_q_mvar = sum(l.q_mvar * l.demand_factor for l in network.loads if l.in_service)
+        total_p_mw = sum(load.p_mw * load.demand_factor for load in network.loads if load.in_service)
+        total_q_mvar = sum(load.q_mvar * load.demand_factor for load in network.loads if load.in_service)
         s_mva = math.hypot(total_p_mw, total_q_mvar)
         cur_pf = (total_p_mw / s_mva) if s_mva > 1e-6 else 0.85
         target_pf = spec.constraints.min_power_factor

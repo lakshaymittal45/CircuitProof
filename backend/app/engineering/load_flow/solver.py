@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import time
-from typing import Any, Dict, List, Literal, Optional
+from typing import Dict, List, Literal, Optional
 import pandapower as pp
 from pydantic import BaseModel, Field
 
@@ -51,6 +51,8 @@ class TransformerLoadingResult(BaseModel):
     lv_bus_id: str
     sn_mva: float
     s_actual_mva: float
+    i_hv_a: Optional[float] = None
+    i_lv_a: Optional[float] = None
     p_hv_mw: float
     q_hv_mvar: float
     p_lv_mw: float
@@ -147,14 +149,25 @@ def run_load_flow(
         )
 
     elapsed = (time.perf_counter() - t0) * 1000.0
-    if not bool(getattr(net, "converged", False)):
+    converged = bool(getattr(net, "converged", False))
+    missing = []
+    if converged:
+        for devices, indices, results, field in (
+            (network.buses, mapping.bus_idx, net.res_bus, "vm_pu"),
+            ([*network.cables, *network.lines], mapping.line_idx, net.res_line, "loading_percent"),
+            (network.transformers, mapping.trafo_idx, net.res_trafo, "loading_percent"),
+        ):
+            missing.extend(obj.id for obj in devices
+                           if obj.in_service and not math.isfinite(results.at[indices[obj.id], field]))
+    if missing or not converged:
         return LoadFlowOutput(
             algorithm=algorithm,
             input_model_hash=model_hash,
             converged=False,
             status="failed",
             execution_time_ms=round(elapsed, 3),
-            error_message="AC power flow did not converge within solver iteration/tolerance limits.",
+            error_message=(f"Missing in-service measurements for {', '.join(missing)}." if missing else
+                           "AC power flow did not converge within solver iteration/tolerance limits."),
             assumptions=mapping.assumptions,
             limitations=limitations,
         )
@@ -187,7 +200,7 @@ def run_load_flow(
                 bus_id=bus.id,
                 name=bus.name,
                 vn_kv=bus.voltage_level_kv,
-                vm_pu=round(vm, 5),
+                vm_pu=vm,
                 va_degree=round(va, 4),
                 v_min_pu=vmin,
                 v_max_pu=vmax,
@@ -237,7 +250,7 @@ def run_load_flow(
                 i_to_ka=round(i_to if not math.isnan(i_to) else 0.0, 4),
                 i_ka=round(i_ka if not math.isnan(i_ka) else 0.0, 4),
                 max_i_ka=branch.max_i_ka * branch.parallel_runs,
-                loading_percent=round(loading_pct, 2),
+                loading_percent=loading_pct,
                 max_allowed_loading_percent=branch.max_loading_percent,
                 p_from_mw=round(p_from if not math.isnan(p_from) else 0.0, 5),
                 q_from_mvar=round(q_from if not math.isnan(q_from) else 0.0, 5),
@@ -286,13 +299,15 @@ def run_load_flow(
                 lv_bus_id=tx.lv_bus_id,
                 sn_mva=tx.sn_mva,
                 s_actual_mva=round(s_actual, 4),
+                i_hv_a=round(float(net.res_trafo.at[idx, "i_hv_ka"]) * 1000, 3) if math.isfinite(net.res_trafo.at[idx, "i_hv_ka"]) else None,
+                i_lv_a=round(float(net.res_trafo.at[idx, "i_lv_ka"]) * 1000, 3) if math.isfinite(net.res_trafo.at[idx, "i_lv_ka"]) else None,
                 p_hv_mw=round(p_hv if not math.isnan(p_hv) else 0.0, 5),
                 q_hv_mvar=round(q_hv if not math.isnan(q_hv) else 0.0, 5),
                 p_lv_mw=round(p_lv if not math.isnan(p_lv) else 0.0, 5),
                 q_lv_mvar=round(q_lv if not math.isnan(q_lv) else 0.0, 5),
                 pl_mw=round(pl, 6),
                 ql_mvar=round(ql, 6),
-                loading_percent=round(loading_pct, 2),
+                loading_percent=loading_pct,
                 max_allowed_loading_percent=tx.max_loading_percent,
                 overloaded=is_over,
             )
@@ -327,7 +342,7 @@ def run_load_flow(
     facility_pf: Optional[float] = None
     s_grid = math.hypot(grid_p, grid_q)
     if s_grid > 1e-6:
-        facility_pf = round(abs(grid_p) / s_grid, 4)
+        facility_pf = abs(grid_p) / s_grid
 
     power_balance = PowerBalanceResult(
         total_grid_import_mw=round(grid_p, 5),
@@ -341,7 +356,7 @@ def run_load_flow(
         total_losses_mvar=round(total_losses_mvar, 6),
         active_power_mismatch_mw=round(p_mismatch, 7),
         reactive_power_mismatch_mvar=round(q_mismatch, 7),
-        balanced=p_mismatch < 1e-3,
+        balanced=p_mismatch < 1e-3 and q_mismatch < 1e-3,
         facility_power_factor=facility_pf,
     )
 

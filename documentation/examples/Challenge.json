@@ -1,0 +1,3135 @@
+{
+  "id": "7cf93577-5c03-4358-b520-87238ab3cf36",
+  "status": "completed",
+  "created_at": "2026-12-30T14:27:46.651972",
+  "version": 1,
+  "version_id": "6da81058-2c92-46f6-a895-ab06967646f6",
+  "current": true,
+  "counts": {
+    "VIOLATION": 7,
+    "INCONCLUSIVE": 0,
+    "NO_VIOLATION_OBSERVED": 2
+  },
+  "error": null,
+  "config": {
+    "method": "ac-sweep-v1",
+    "engine": "pandapower",
+    "engine_version": "3.0.0",
+    "algorithm": "nr",
+    "architecture_id": "b7c144e8-0056-4286-9818-8a1d85049d77",
+    "base_version_id": "6da81058-2c92-46f6-a895-ab06967646f6",
+    "base_version": 1,
+    "model_hash": "4ce425241078a4ede724e11fa6cb433b794c82df7fdf54c44086ccbcd92012fb",
+    "spec_hash": "eadfdbf09635b20288981c2e4bf1caee2ed934116699effc556bc34e17b45499",
+    "requirements": {
+      "project_name": "Industrial Manufacturing Facility — Electrical Distribution Design",
+      "description": "Three-phase industrial supply, 2 MW illustrative maximum demand, 415 V LV distribution, two-transformer architecture, backup diesel generation, 40% critical load assumption, N-1 redundancy requirement, >=0.92 power factor, $320,000 equipment budget.",
+      "installation_type": "industrial_manufacturing",
+      "standards_jurisdiction": "IEC",
+      "frequency_hz": 50,
+      "total_connected_power_kw": 2352.94,
+      "max_demand_kw": 2000,
+      "demand_factor": 0.85,
+      "load_power_factor": 0.85,
+      "critical_load_percent": 40,
+      "load_growth_percent": 5,
+      "load_groups": [],
+      "mv_voltage_kv": 11,
+      "lv_voltage_kv": 0.415,
+      "sources": {
+        "wind_kw": null,
+        "panel_watts": 550,
+        "storage_kind": "lithium_ion",
+        "initial_soc": 80,
+        "head_m": 100,
+        "utility_voltage_kv": 11,
+        "utility_sc_mva": 250,
+        "utility_rx_ratio": 0.1,
+        "backup_generator_required": true,
+        "generator_rating_kva": 1500,
+        "generator_power_factor": 0.8,
+        "solar_pv_kw": null,
+        "bess_power_kw": null,
+        "bess_energy_kwh": null
+      },
+      "transformers": {
+        "transformer_count": 2,
+        "selected_kva": null,
+        "permitted_ratings_kva": [
+          500,
+          1000,
+          1250,
+          1600,
+          2000,
+          2500
+        ],
+        "primary_voltage_kv": 11,
+        "secondary_voltage_kv": 0.415,
+        "impedance_percent": 6,
+        "vector_group": "Dyn11",
+        "cooling_type": "ONAN",
+        "max_loading_percent": 80
+      },
+      "feeders": {
+        "default_feeder_length_m": 120,
+        "conductor_material": "Cu",
+        "permitted_cross_sections_mm2": [
+          95,
+          120,
+          150,
+          185,
+          240,
+          300,
+          400
+        ],
+        "max_voltage_drop_percent": 5,
+        "max_cable_loading_percent": 80,
+        "ambient_temp_c": 35,
+        "installation_method": "cable_tray_perforated",
+        "derating_factor": 0.88
+      },
+      "protection": {
+        "overcurrent_protection_required": true,
+        "earth_fault_protection_required": true,
+        "backup_protection_required": true,
+        "coordination_time_margin_s": 0.3,
+        "max_fault_current_ka": null
+      },
+      "reliability": {
+        "n_minus_1_required": true,
+        "critical_load_must_survive_n1": true,
+        "redundant_source_required": true
+      },
+      "economics": {
+        "max_budget_usd": 450000,
+        "cost_priority": "balanced",
+        "energy_cost_usd_per_kwh": 0.12
+      },
+      "constraints": {
+        "v_min_pu": 0.95,
+        "v_max_pu": 1.05,
+        "max_transformer_loading_percent": 80,
+        "max_cable_loading_percent": 80,
+        "min_power_factor": 0.92,
+        "max_losses_percent": 5,
+        "permitted_architectures": [
+          "radial",
+          "single_bus",
+          "dual_transformer",
+          "main_tie_main",
+          "double_bus",
+          "generator_backed",
+          "grid_plus_pv",
+          "battery_supported"
+        ]
+      },
+      "explicit_assumptions": [
+        "ASSUMPTION: Demand factor assumed as 0.85.",
+        "ASSUMPTION: Total connected load derived from max demand / demand factor = 2352.94 kW."
+      ],
+      "missing_parameters": [],
+      "clarification_questions": []
+    },
+    "bounds": {
+      "minimum_load_pct": 80,
+      "maximum_load_pct": 120,
+      "voltage_delta_pu": 0.07,
+      "samples": 3
+    },
+    "points": [
+      {
+        "load_pct": 100,
+        "voltage_delta_pu": 0
+      },
+      {
+        "load_pct": 100,
+        "voltage_delta_pu": -0.07
+      },
+      {
+        "load_pct": 100,
+        "voltage_delta_pu": 0.07
+      },
+      {
+        "load_pct": 80,
+        "voltage_delta_pu": 0
+      },
+      {
+        "load_pct": 80,
+        "voltage_delta_pu": -0.07
+      },
+      {
+        "load_pct": 80,
+        "voltage_delta_pu": 0.07
+      },
+      {
+        "load_pct": 120,
+        "voltage_delta_pu": 0
+      },
+      {
+        "load_pct": 120,
+        "voltage_delta_pu": -0.07
+      },
+      {
+        "load_pct": 120,
+        "voltage_delta_pu": 0.07
+      }
+    ],
+    "assumptions": [
+      "ASSUMPTION: Demand factor assumed as 0.85.",
+      "ASSUMPTION: Total connected load derived from max demand / demand factor = 2352.94 kW.",
+      "Backup diesel generator modeled as standby (off-line during normal grid-parallel operation; dispatched on N-1 source outage)."
+    ],
+    "limitations": [
+      "Balanced steady-state AC at listed samples only. Load P and Q scale together.",
+      "Grid voltage offsets apply to all in-service grid setpoints. Dispatch and switch positions are fixed.",
+      "Trials change one component at a time for the largest relative overload. Costs are illustrative. No protection or constructability check.",
+      "Checks cover voltage, power balance and continuous loading. No outage, protection or transient inference."
+    ]
+  },
+  "cases": [
+    {
+      "load_pct": 100,
+      "voltage_delta_pu": 0,
+      "scenario_hash": "4ce425241078a4ede724e11fa6cb433b794c82df7fdf54c44086ccbcd92012fb",
+      "outcome": "NO_VIOLATION_OBSERVED",
+      "solver_status": "converged",
+      "violations": [],
+      "unknowns": [],
+      "measurements": {
+        "engine_name": "pandapower",
+        "engine_version": "3.0.0",
+        "algorithm": "nr",
+        "input_model_hash": "4ce425241078a4ede724e11fa6cb433b794c82df7fdf54c44086ccbcd92012fb",
+        "converged": true,
+        "status": "converged",
+        "error_message": null,
+        "bus_voltages": [
+          {
+            "bus_id": "BUS_MV_IN",
+            "name": "MV Main Incomer (11.0 kV)",
+            "vn_kv": 11,
+            "vm_pu": 1,
+            "va_degree": 0,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": true,
+            "violation_type": null
+          },
+          {
+            "bus_id": "BUS_LV_MAIN",
+            "name": "LV Main Switchboard (415 V)",
+            "vn_kv": 0.415,
+            "vm_pu": 0.9905040866409841,
+            "va_degree": 28.8854,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": true,
+            "violation_type": null
+          },
+          {
+            "bus_id": "BUS_LV_CRIT",
+            "name": "Critical Process Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 0.9780787299790606,
+            "va_degree": 28.6694,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": true,
+            "violation_type": null
+          },
+          {
+            "bus_id": "BUS_LV_NONCRIT",
+            "name": "General Facility Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 0.9717390020138708,
+            "va_degree": 28.5593,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": true,
+            "violation_type": null
+          }
+        ],
+        "branch_loadings": [
+          {
+            "branch_id": "CBL_CRIT",
+            "name": "CBL_CRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_CRIT",
+            "i_from_ka": 1.4057,
+            "i_to_ka": 1.4057,
+            "i_ka": 1.4057,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 49.91701273847368,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 0.84868,
+            "q_from_mvar": 0.5304,
+            "pl_mw": 0.008678,
+            "ql_mvar": 0.009801,
+            "voltage_drop_percent": 1.243,
+            "overloaded": false
+          },
+          {
+            "branch_id": "CBL_NONCRIT",
+            "name": "CBL_NONCRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_NONCRIT",
+            "i_from_ka": 2.1222,
+            "i_to_ka": 2.1223,
+            "i_ka": 2.1223,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 75.36401490743809,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 1.27978,
+            "q_from_mvar": 0.80326,
+            "pl_mw": 0.019781,
+            "ql_mvar": 0.02236,
+            "voltage_drop_percent": 1.877,
+            "overloaded": false
+          }
+        ],
+        "transformer_loadings": [
+          {
+            "transformer_id": "TX_1",
+            "name": "TX_1 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 1.1337,
+            "i_hv_a": 59.506,
+            "i_lv_a": 1572.802,
+            "p_hv_mw": 1.07077,
+            "q_hv_mvar": 0.37257,
+            "p_lv_mw": -1.06423,
+            "q_lv_mvar": -0.34837,
+            "pl_mw": 0.006541,
+            "ql_mvar": 0.024207,
+            "loading_percent": 35.991670171477644,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          },
+          {
+            "transformer_id": "TX_2",
+            "name": "TX_2 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 1.1337,
+            "i_hv_a": 59.506,
+            "i_lv_a": 1572.802,
+            "p_hv_mw": 1.07077,
+            "q_hv_mvar": 0.37257,
+            "p_lv_mw": -1.06423,
+            "q_lv_mvar": -0.34837,
+            "pl_mw": 0.006541,
+            "ql_mvar": 0.024207,
+            "loading_percent": 35.991670171477644,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          }
+        ],
+        "power_balance": {
+          "total_grid_import_mw": 2.14154,
+          "total_grid_import_mvar": 0.74515,
+          "total_generation_mw": 0,
+          "total_generation_mvar": 0,
+          "total_load_mw": 2.1,
+          "total_load_mvar": 1.3015,
+          "total_shunt_q_mvar": -0.63693,
+          "total_losses_mw": 0.041542,
+          "total_losses_mvar": 0.080575,
+          "active_power_mismatch_mw": 0,
+          "reactive_power_mismatch_mvar": 0,
+          "balanced": true,
+          "tolerance_mw": 0.001,
+          "facility_power_factor": 0.9444609529197655
+        },
+        "voltage_violations": [],
+        "overloaded_branches": [],
+        "overloaded_transformers": [],
+        "assumptions": [
+          "Balanced 3-phase positive-sequence AC power flow representation (pandapower)."
+        ],
+        "limitations": [
+          "Assumes balanced three-phase sinusoidal steady-state operation.",
+          "Harmonics, transient motor starting, and DC components are excluded."
+        ]
+      },
+      "min_pu": 0.9717390020138708,
+      "max_pu": 1,
+      "tx_pct": 35.991670171477644,
+      "feeder_pct": 75.36401490743809,
+      "losses_kw": 41.542,
+      "demand_kw": 2100,
+      "trials": [],
+      "reference": "7cf93577-5c03-4358-b520-87238ab3cf36/0",
+      "calculated_at": "2026-12-30T14:27:46.769802+00:00"
+    },
+    {
+      "load_pct": 100,
+      "voltage_delta_pu": -0.07,
+      "scenario_hash": "7ff1918e04ef0e3973d103c70a19613df3db685128208634d6becd91d8b613b2",
+      "outcome": "VIOLATION",
+      "solver_status": "converged",
+      "violations": [
+        {
+          "rule": "LF-002",
+          "component": "BUS_MV_IN",
+          "value": 0.9299999999999999,
+          "relation": ">=",
+          "limit": 0.95,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-002",
+          "component": "BUS_LV_MAIN",
+          "value": 0.9187560444077628,
+          "relation": ">=",
+          "limit": 0.95,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-002",
+          "component": "BUS_LV_CRIT",
+          "value": 0.9053309865382604,
+          "relation": ">=",
+          "limit": 0.95,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-002",
+          "component": "BUS_LV_NONCRIT",
+          "value": 0.8984575194634403,
+          "relation": ">=",
+          "limit": 0.95,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-005",
+          "component": "CBL_NONCRIT",
+          "value": 81.51097969897604,
+          "relation": "<=",
+          "limit": 80,
+          "unit": "%",
+          "investigate": "Compare parallel runs and confirm installation derating."
+        }
+      ],
+      "unknowns": [],
+      "measurements": {
+        "engine_name": "pandapower",
+        "engine_version": "3.0.0",
+        "algorithm": "nr",
+        "input_model_hash": "7ff1918e04ef0e3973d103c70a19613df3db685128208634d6becd91d8b613b2",
+        "converged": true,
+        "status": "converged",
+        "error_message": null,
+        "bus_voltages": [
+          {
+            "bus_id": "BUS_MV_IN",
+            "name": "MV Main Incomer (11.0 kV)",
+            "vn_kv": 11,
+            "vm_pu": 0.9299999999999999,
+            "va_degree": 0,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "undervoltage"
+          },
+          {
+            "bus_id": "BUS_LV_MAIN",
+            "name": "LV Main Switchboard (415 V)",
+            "vn_kv": 0.415,
+            "vm_pu": 0.9187560444077628,
+            "va_degree": 28.7129,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "undervoltage"
+          },
+          {
+            "bus_id": "BUS_LV_CRIT",
+            "name": "Critical Process Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 0.9053309865382604,
+            "va_degree": 28.4614,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "undervoltage"
+          },
+          {
+            "bus_id": "BUS_LV_NONCRIT",
+            "name": "General Facility Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 0.8984575194634403,
+            "va_degree": 28.3327,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "undervoltage"
+          }
+        ],
+        "branch_loadings": [
+          {
+            "branch_id": "CBL_CRIT",
+            "name": "CBL_CRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_CRIT",
+            "i_from_ka": 1.5186,
+            "i_to_ka": 1.5186,
+            "i_ka": 1.5186,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 53.92808723935614,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 0.85013,
+            "q_from_mvar": 0.53204,
+            "pl_mw": 0.010129,
+            "ql_mvar": 0.011444,
+            "voltage_drop_percent": 1.343,
+            "overloaded": false
+          },
+          {
+            "branch_id": "CBL_NONCRIT",
+            "name": "CBL_NONCRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_NONCRIT",
+            "i_from_ka": 2.2953,
+            "i_to_ka": 2.2953,
+            "i_ka": 2.2953,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 81.51097969897604,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 1.28314,
+            "q_from_mvar": 0.80706,
+            "pl_mw": 0.02314,
+            "ql_mvar": 0.026162,
+            "voltage_drop_percent": 2.03,
+            "overloaded": true
+          }
+        ],
+        "transformer_loadings": [
+          {
+            "transformer_id": "TX_1",
+            "name": "TX_1 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 1.1543,
+            "i_hv_a": 65.143,
+            "i_lv_a": 1722.61,
+            "p_hv_mw": 1.07334,
+            "q_hv_mvar": 0.42458,
+            "p_lv_mw": -1.06663,
+            "q_lv_mvar": -0.39555,
+            "pl_mw": 0.00671,
+            "ql_mvar": 0.029024,
+            "loading_percent": 39.40154070999952,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          },
+          {
+            "transformer_id": "TX_2",
+            "name": "TX_2 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 1.1543,
+            "i_hv_a": 65.143,
+            "i_lv_a": 1722.61,
+            "p_hv_mw": 1.07334,
+            "q_hv_mvar": 0.42458,
+            "p_lv_mw": -1.06663,
+            "q_lv_mvar": -0.39555,
+            "pl_mw": 0.00671,
+            "ql_mvar": 0.029024,
+            "loading_percent": 39.40154070999952,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          }
+        ],
+        "power_balance": {
+          "total_grid_import_mw": 2.14669,
+          "total_grid_import_mvar": 0.84916,
+          "total_generation_mw": 0,
+          "total_generation_mvar": 0,
+          "total_load_mw": 2.1,
+          "total_load_mvar": 1.3015,
+          "total_shunt_q_mvar": -0.548,
+          "total_losses_mw": 0.046689,
+          "total_losses_mvar": 0.095654,
+          "active_power_mismatch_mw": 0,
+          "reactive_power_mismatch_mvar": 0,
+          "balanced": true,
+          "tolerance_mw": 0.001,
+          "facility_power_factor": 0.9298918146030695
+        },
+        "voltage_violations": [
+          "BUS_MV_IN: 0.9300 pu < 0.9500 pu",
+          "BUS_LV_MAIN: 0.9188 pu < 0.9500 pu",
+          "BUS_LV_CRIT: 0.9053 pu < 0.9500 pu",
+          "BUS_LV_NONCRIT: 0.8985 pu < 0.9500 pu"
+        ],
+        "overloaded_branches": [
+          "CBL_NONCRIT: 81.51% > 80.0%"
+        ],
+        "overloaded_transformers": [],
+        "assumptions": [
+          "Balanced 3-phase positive-sequence AC power flow representation (pandapower)."
+        ],
+        "limitations": [
+          "Assumes balanced three-phase sinusoidal steady-state operation.",
+          "Harmonics, transient motor starting, and DC components are excluded."
+        ]
+      },
+      "min_pu": 0.8984575194634403,
+      "max_pu": 0.9299999999999999,
+      "tx_pct": 39.40154070999952,
+      "feeder_pct": 81.51097969897604,
+      "losses_kw": 46.689,
+      "demand_kw": 2100,
+      "trials": [
+        {
+          "instruction": "set CBL_NONCRIT to 6 runs",
+          "cost_delta": 23400,
+          "component": "CBL_NONCRIT",
+          "before_pct": 81.51097969897604,
+          "limit_pct": 80,
+          "after_pct": 67.66179559418532,
+          "scenario_hash": "be6ea6cb820a288003ee07ced0dd52ee8065e52f7c1f9e75296b6dc89de9e44e",
+          "min_pu": 0.9019633604387038,
+          "losses_kw": 42.645,
+          "outcome": "VIOLATION",
+          "violations": [
+            {
+              "rule": "LF-002",
+              "component": "BUS_MV_IN",
+              "value": 0.9299999999999999,
+              "relation": ">=",
+              "limit": 0.95,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            },
+            {
+              "rule": "LF-002",
+              "component": "BUS_LV_MAIN",
+              "value": 0.9188101841077132,
+              "relation": ">=",
+              "limit": 0.95,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            },
+            {
+              "rule": "LF-002",
+              "component": "BUS_LV_CRIT",
+              "value": 0.905385942187333,
+              "relation": ">=",
+              "limit": 0.95,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            },
+            {
+              "rule": "LF-002",
+              "component": "BUS_LV_NONCRIT",
+              "value": 0.9019633604387038,
+              "relation": ">=",
+              "limit": 0.95,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            }
+          ],
+          "unknowns": []
+        },
+        {
+          "instruction": "set CBL_NONCRIT to 7 runs",
+          "cost_delta": 46800,
+          "component": "CBL_NONCRIT",
+          "before_pct": 81.51097969897604,
+          "limit_pct": 80,
+          "after_pct": 57.83639742531825,
+          "scenario_hash": "e77723648ec8a25ea99a8ac6d034868fb8796959087412f4913de2759bd1cf28",
+          "min_pu": 0.9044496433593614,
+          "losses_kw": 39.795,
+          "outcome": "VIOLATION",
+          "violations": [
+            {
+              "rule": "LF-002",
+              "component": "BUS_MV_IN",
+              "value": 0.9299999999999999,
+              "relation": ">=",
+              "limit": 0.95,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            },
+            {
+              "rule": "LF-002",
+              "component": "BUS_LV_MAIN",
+              "value": 0.9188483425322285,
+              "relation": ">=",
+              "limit": 0.95,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            },
+            {
+              "rule": "LF-002",
+              "component": "BUS_LV_CRIT",
+              "value": 0.9054246756438044,
+              "relation": ">=",
+              "limit": 0.95,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            },
+            {
+              "rule": "LF-002",
+              "component": "BUS_LV_NONCRIT",
+              "value": 0.9044496433593614,
+              "relation": ">=",
+              "limit": 0.95,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            }
+          ],
+          "unknowns": []
+        }
+      ],
+      "reference": "7cf93577-5c03-4358-b520-87238ab3cf36/1",
+      "calculated_at": "2026-12-30T14:27:47.032674+00:00"
+    },
+    {
+      "load_pct": 100,
+      "voltage_delta_pu": 0.07,
+      "scenario_hash": "3b0adb4fdddf9063f1785319aadd72d884094329d660e048f865fb97160aff96",
+      "outcome": "VIOLATION",
+      "solver_status": "converged",
+      "violations": [
+        {
+          "rule": "LF-002",
+          "component": "BUS_MV_IN",
+          "value": 1.07,
+          "relation": "<=",
+          "limit": 1.05,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-002",
+          "component": "BUS_LV_MAIN",
+          "value": 1.062055051540694,
+          "relation": "<=",
+          "limit": 1.05,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-002",
+          "component": "BUS_LV_CRIT",
+          "value": 1.0504870266575175,
+          "relation": "<=",
+          "limit": 1.05,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        }
+      ],
+      "unknowns": [],
+      "measurements": {
+        "engine_name": "pandapower",
+        "engine_version": "3.0.0",
+        "algorithm": "nr",
+        "input_model_hash": "3b0adb4fdddf9063f1785319aadd72d884094329d660e048f865fb97160aff96",
+        "converged": true,
+        "status": "converged",
+        "error_message": null,
+        "bus_voltages": [
+          {
+            "bus_id": "BUS_MV_IN",
+            "name": "MV Main Incomer (11.0 kV)",
+            "vn_kv": 11,
+            "vm_pu": 1.07,
+            "va_degree": 0,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "overvoltage"
+          },
+          {
+            "bus_id": "BUS_LV_MAIN",
+            "name": "LV Main Switchboard (415 V)",
+            "vn_kv": 0.415,
+            "vm_pu": 1.062055051540694,
+            "va_degree": 29.0238,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "overvoltage"
+          },
+          {
+            "bus_id": "BUS_LV_CRIT",
+            "name": "Critical Process Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 1.0504870266575175,
+            "va_degree": 28.8363,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "overvoltage"
+          },
+          {
+            "bus_id": "BUS_LV_NONCRIT",
+            "name": "General Facility Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 1.044600834357686,
+            "va_degree": 28.741,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": true,
+            "violation_type": null
+          }
+        ],
+        "branch_loadings": [
+          {
+            "branch_id": "CBL_CRIT",
+            "name": "CBL_CRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_CRIT",
+            "i_from_ka": 1.3088,
+            "i_to_ka": 1.3088,
+            "i_ka": 1.3088,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 46.47631735086159,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 0.84752,
+            "q_from_mvar": 0.52909,
+            "pl_mw": 0.007523,
+            "ql_mvar": 0.008492,
+            "voltage_drop_percent": 1.157,
+            "overloaded": false
+          },
+          {
+            "branch_id": "CBL_NONCRIT",
+            "name": "CBL_NONCRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_NONCRIT",
+            "i_from_ka": 1.9742,
+            "i_to_ka": 1.9742,
+            "i_ka": 1.9742,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 70.10730819519405,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 1.27712,
+            "q_from_mvar": 0.80025,
+            "pl_mw": 0.017118,
+            "ql_mvar": 0.019346,
+            "voltage_drop_percent": 1.745,
+            "overloaded": false
+          }
+        ],
+        "transformer_loadings": [
+          {
+            "transformer_id": "TX_1",
+            "name": "TX_1 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 1.1154,
+            "i_hv_a": 54.716,
+            "i_lv_a": 1445.456,
+            "p_hv_mw": 1.06887,
+            "q_hv_mvar": 0.31899,
+            "p_lv_mw": -1.06232,
+            "q_lv_mvar": -0.29853,
+            "pl_mw": 0.006546,
+            "ql_mvar": 0.020456,
+            "loading_percent": 33.09449224726583,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          },
+          {
+            "transformer_id": "TX_2",
+            "name": "TX_2 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 1.1154,
+            "i_hv_a": 54.716,
+            "i_lv_a": 1445.456,
+            "p_hv_mw": 1.06887,
+            "q_hv_mvar": 0.31899,
+            "p_lv_mw": -1.06232,
+            "q_lv_mvar": -0.29853,
+            "pl_mw": 0.006546,
+            "ql_mvar": 0.020456,
+            "loading_percent": 33.09449224726583,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          }
+        ],
+        "power_balance": {
+          "total_grid_import_mw": 2.13773,
+          "total_grid_import_mvar": 0.63798,
+          "total_generation_mw": 0,
+          "total_generation_mvar": 0,
+          "total_load_mw": 2.1,
+          "total_load_mvar": 1.3015,
+          "total_shunt_q_mvar": -0.73227,
+          "total_losses_mw": 0.037732,
+          "total_losses_mvar": 0.06875,
+          "active_power_mismatch_mw": 0,
+          "reactive_power_mismatch_mvar": 0,
+          "balanced": true,
+          "tolerance_mw": 0.001,
+          "facility_power_factor": 0.958237599436646
+        },
+        "voltage_violations": [
+          "BUS_MV_IN: 1.0700 pu > 1.0500 pu",
+          "BUS_LV_MAIN: 1.0621 pu > 1.0500 pu",
+          "BUS_LV_CRIT: 1.0505 pu > 1.0500 pu"
+        ],
+        "overloaded_branches": [],
+        "overloaded_transformers": [],
+        "assumptions": [
+          "Balanced 3-phase positive-sequence AC power flow representation (pandapower)."
+        ],
+        "limitations": [
+          "Assumes balanced three-phase sinusoidal steady-state operation.",
+          "Harmonics, transient motor starting, and DC components are excluded."
+        ]
+      },
+      "min_pu": 1.044600834357686,
+      "max_pu": 1.07,
+      "tx_pct": 33.09449224726583,
+      "feeder_pct": 70.10730819519405,
+      "losses_kw": 37.732,
+      "demand_kw": 2100,
+      "trials": [],
+      "reference": "7cf93577-5c03-4358-b520-87238ab3cf36/2",
+      "calculated_at": "2026-12-30T14:27:47.123037+00:00"
+    },
+    {
+      "load_pct": 80,
+      "voltage_delta_pu": 0,
+      "scenario_hash": "d75f378f7c366a6ade97580cfbc2d4a5f2a20b5d4cf40753664375938e38d025",
+      "outcome": "NO_VIOLATION_OBSERVED",
+      "solver_status": "converged",
+      "violations": [],
+      "unknowns": [],
+      "measurements": {
+        "engine_name": "pandapower",
+        "engine_version": "3.0.0",
+        "algorithm": "nr",
+        "input_model_hash": "d75f378f7c366a6ade97580cfbc2d4a5f2a20b5d4cf40753664375938e38d025",
+        "converged": true,
+        "status": "converged",
+        "error_message": null,
+        "bus_voltages": [
+          {
+            "bus_id": "BUS_MV_IN",
+            "name": "MV Main Incomer (11.0 kV)",
+            "vn_kv": 11,
+            "vm_pu": 1,
+            "va_degree": 0,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": true,
+            "violation_type": null
+          },
+          {
+            "bus_id": "BUS_LV_MAIN",
+            "name": "LV Main Switchboard (415 V)",
+            "vn_kv": 0.415,
+            "vm_pu": 0.9937638768764882,
+            "va_degree": 29.1037,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": true,
+            "violation_type": null
+          },
+          {
+            "bus_id": "BUS_LV_CRIT",
+            "name": "Critical Process Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 0.9838834124421567,
+            "va_degree": 28.9325,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": true,
+            "violation_type": null
+          },
+          {
+            "bus_id": "BUS_LV_NONCRIT",
+            "name": "General Facility Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 0.9788637460715207,
+            "va_degree": 28.8456,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": true,
+            "violation_type": null
+          }
+        ],
+        "branch_loadings": [
+          {
+            "branch_id": "CBL_CRIT",
+            "name": "CBL_CRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_CRIT",
+            "i_from_ka": 1.1179,
+            "i_to_ka": 1.1179,
+            "i_ka": 1.1179,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 39.69801121278101,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 0.67749,
+            "q_from_mvar": 0.42267,
+            "pl_mw": 0.005489,
+            "ql_mvar": 0.006193,
+            "voltage_drop_percent": 0.988,
+            "overloaded": false
+          },
+          {
+            "branch_id": "CBL_NONCRIT",
+            "name": "CBL_NONCRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_NONCRIT",
+            "i_from_ka": 1.6854,
+            "i_to_ka": 1.6854,
+            "i_ka": 1.6854,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 59.85237715028464,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 1.02048,
+            "q_from_mvar": 0.63882,
+            "pl_mw": 0.012476,
+            "ql_mvar": 0.014097,
+            "voltage_drop_percent": 1.49,
+            "overloaded": false
+          }
+        ],
+        "transformer_loadings": [
+          {
+            "transformer_id": "TX_1",
+            "name": "TX_1 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 0.8834,
+            "i_hv_a": 46.366,
+            "i_lv_a": 1224.401,
+            "p_hv_mw": 0.85429,
+            "q_hv_mvar": 0.22486,
+            "p_lv_mw": -0.84898,
+            "q_lv_mvar": -0.21018,
+            "pl_mw": 0.005304,
+            "ql_mvar": 0.014683,
+            "loading_percent": 28.043968133426883,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          },
+          {
+            "transformer_id": "TX_2",
+            "name": "TX_2 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 0.8834,
+            "i_hv_a": 46.366,
+            "i_lv_a": 1224.401,
+            "p_hv_mw": 0.85429,
+            "q_hv_mvar": 0.22486,
+            "p_lv_mw": -0.84898,
+            "q_lv_mvar": -0.21018,
+            "pl_mw": 0.005304,
+            "ql_mvar": 0.014683,
+            "loading_percent": 28.043968133426883,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          }
+        ],
+        "power_balance": {
+          "total_grid_import_mw": 1.70857,
+          "total_grid_import_mvar": 0.44973,
+          "total_generation_mw": 0,
+          "total_generation_mvar": 0,
+          "total_load_mw": 1.68,
+          "total_load_mvar": 1.0412,
+          "total_shunt_q_mvar": -0.64113,
+          "total_losses_mw": 0.028573,
+          "total_losses_mvar": 0.049657,
+          "active_power_mismatch_mw": 0,
+          "reactive_power_mismatch_mvar": 0,
+          "balanced": true,
+          "tolerance_mw": 0.001,
+          "facility_power_factor": 0.9670599517439105
+        },
+        "voltage_violations": [],
+        "overloaded_branches": [],
+        "overloaded_transformers": [],
+        "assumptions": [
+          "Balanced 3-phase positive-sequence AC power flow representation (pandapower)."
+        ],
+        "limitations": [
+          "Assumes balanced three-phase sinusoidal steady-state operation.",
+          "Harmonics, transient motor starting, and DC components are excluded."
+        ]
+      },
+      "min_pu": 0.9788637460715207,
+      "max_pu": 1,
+      "tx_pct": 28.043968133426883,
+      "feeder_pct": 59.85237715028464,
+      "losses_kw": 28.573,
+      "demand_kw": 1680,
+      "trials": [],
+      "reference": "7cf93577-5c03-4358-b520-87238ab3cf36/3",
+      "calculated_at": "2026-12-30T14:27:47.217570+00:00"
+    },
+    {
+      "load_pct": 80,
+      "voltage_delta_pu": -0.07,
+      "scenario_hash": "ed7b55a9093b621f33f059be22cdae000ea0d863371d22a6536d82ef6d4780a2",
+      "outcome": "VIOLATION",
+      "solver_status": "converged",
+      "violations": [
+        {
+          "rule": "LF-002",
+          "component": "BUS_MV_IN",
+          "value": 0.9299999999999999,
+          "relation": ">=",
+          "limit": 0.95,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-002",
+          "component": "BUS_LV_MAIN",
+          "value": 0.9223136746549755,
+          "relation": ">=",
+          "limit": 0.95,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-002",
+          "component": "BUS_LV_CRIT",
+          "value": 0.9116495483407133,
+          "relation": ">=",
+          "limit": 0.95,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-002",
+          "component": "BUS_LV_NONCRIT",
+          "value": 0.9062172865974685,
+          "relation": ">=",
+          "limit": 0.95,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        }
+      ],
+      "unknowns": [],
+      "measurements": {
+        "engine_name": "pandapower",
+        "engine_version": "3.0.0",
+        "algorithm": "nr",
+        "input_model_hash": "ed7b55a9093b621f33f059be22cdae000ea0d863371d22a6536d82ef6d4780a2",
+        "converged": true,
+        "status": "converged",
+        "error_message": null,
+        "bus_voltages": [
+          {
+            "bus_id": "BUS_MV_IN",
+            "name": "MV Main Incomer (11.0 kV)",
+            "vn_kv": 11,
+            "vm_pu": 0.9299999999999999,
+            "va_degree": 0,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "undervoltage"
+          },
+          {
+            "bus_id": "BUS_LV_MAIN",
+            "name": "LV Main Switchboard (415 V)",
+            "vn_kv": 0.415,
+            "vm_pu": 0.9223136746549755,
+            "va_degree": 28.9676,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "undervoltage"
+          },
+          {
+            "bus_id": "BUS_LV_CRIT",
+            "name": "Critical Process Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 0.9116495483407133,
+            "va_degree": 28.7685,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "undervoltage"
+          },
+          {
+            "bus_id": "BUS_LV_NONCRIT",
+            "name": "General Facility Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 0.9062172865974685,
+            "va_degree": 28.6672,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "undervoltage"
+          }
+        ],
+        "branch_loadings": [
+          {
+            "branch_id": "CBL_CRIT",
+            "name": "CBL_CRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_CRIT",
+            "i_from_ka": 1.2065,
+            "i_to_ka": 1.2065,
+            "i_ka": 1.2065,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 42.843453177988565,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 0.67839,
+            "q_from_mvar": 0.4237,
+            "pl_mw": 0.006393,
+            "ql_mvar": 0.007218,
+            "voltage_drop_percent": 1.066,
+            "overloaded": false
+          },
+          {
+            "branch_id": "CBL_NONCRIT",
+            "name": "CBL_NONCRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_NONCRIT",
+            "i_from_ka": 1.8205,
+            "i_to_ka": 1.8206,
+            "i_ka": 1.8206,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 64.6504132888812,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 1.02256,
+            "q_from_mvar": 0.64117,
+            "pl_mw": 0.014557,
+            "ql_mvar": 0.016453,
+            "voltage_drop_percent": 1.61,
+            "overloaded": false
+          }
+        ],
+        "transformer_loadings": [
+          {
+            "transformer_id": "TX_1",
+            "name": "TX_1 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 0.8985,
+            "i_hv_a": 50.706,
+            "i_lv_a": 1339.837,
+            "p_hv_mw": 0.85569,
+            "q_hv_mvar": 0.27388,
+            "p_lv_mw": -0.85047,
+            "q_lv_mvar": -0.25631,
+            "pl_mw": 0.00522,
+            "ql_mvar": 0.017572,
+            "loading_percent": 30.66930022023206,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          },
+          {
+            "transformer_id": "TX_2",
+            "name": "TX_2 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 0.8985,
+            "i_hv_a": 50.706,
+            "i_lv_a": 1339.837,
+            "p_hv_mw": 0.85569,
+            "q_hv_mvar": 0.27388,
+            "p_lv_mw": -0.85047,
+            "q_lv_mvar": -0.25631,
+            "pl_mw": 0.00522,
+            "ql_mvar": 0.017572,
+            "loading_percent": 30.66930022023206,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          }
+        ],
+        "power_balance": {
+          "total_grid_import_mw": 1.71139,
+          "total_grid_import_mvar": 0.54776,
+          "total_generation_mw": 0,
+          "total_generation_mvar": 0,
+          "total_load_mw": 1.68,
+          "total_load_mvar": 1.0412,
+          "total_shunt_q_mvar": -0.55225,
+          "total_losses_mw": 0.03139,
+          "total_losses_mvar": 0.058815,
+          "active_power_mismatch_mw": 0,
+          "reactive_power_mismatch_mvar": 0,
+          "balanced": true,
+          "tolerance_mw": 0.001,
+          "facility_power_factor": 0.9524047836331632
+        },
+        "voltage_violations": [
+          "BUS_MV_IN: 0.9300 pu < 0.9500 pu",
+          "BUS_LV_MAIN: 0.9223 pu < 0.9500 pu",
+          "BUS_LV_CRIT: 0.9116 pu < 0.9500 pu",
+          "BUS_LV_NONCRIT: 0.9062 pu < 0.9500 pu"
+        ],
+        "overloaded_branches": [],
+        "overloaded_transformers": [],
+        "assumptions": [
+          "Balanced 3-phase positive-sequence AC power flow representation (pandapower)."
+        ],
+        "limitations": [
+          "Assumes balanced three-phase sinusoidal steady-state operation.",
+          "Harmonics, transient motor starting, and DC components are excluded."
+        ]
+      },
+      "min_pu": 0.9062172865974685,
+      "max_pu": 0.9299999999999999,
+      "tx_pct": 30.66930022023206,
+      "feeder_pct": 64.6504132888812,
+      "losses_kw": 31.39,
+      "demand_kw": 1680,
+      "trials": [],
+      "reference": "7cf93577-5c03-4358-b520-87238ab3cf36/4",
+      "calculated_at": "2026-12-30T14:27:47.308410+00:00"
+    },
+    {
+      "load_pct": 80,
+      "voltage_delta_pu": 0.07,
+      "scenario_hash": "226c50fc53b1a1d87abd45ed95ff8df8b351476f39fba44777718bbccbc48945",
+      "outcome": "VIOLATION",
+      "solver_status": "converged",
+      "violations": [
+        {
+          "rule": "LF-002",
+          "component": "BUS_MV_IN",
+          "value": 1.07,
+          "relation": "<=",
+          "limit": 1.05,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-002",
+          "component": "BUS_LV_MAIN",
+          "value": 1.0650657018029297,
+          "relation": "<=",
+          "limit": 1.05,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-002",
+          "component": "BUS_LV_CRIT",
+          "value": 1.0558593196832153,
+          "relation": "<=",
+          "limit": 1.05,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-002",
+          "component": "BUS_LV_NONCRIT",
+          "value": 1.0511920306362028,
+          "relation": "<=",
+          "limit": 1.05,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        }
+      ],
+      "unknowns": [],
+      "measurements": {
+        "engine_name": "pandapower",
+        "engine_version": "3.0.0",
+        "algorithm": "nr",
+        "input_model_hash": "226c50fc53b1a1d87abd45ed95ff8df8b351476f39fba44777718bbccbc48945",
+        "converged": true,
+        "status": "converged",
+        "error_message": null,
+        "bus_voltages": [
+          {
+            "bus_id": "BUS_MV_IN",
+            "name": "MV Main Incomer (11.0 kV)",
+            "vn_kv": 11,
+            "vm_pu": 1.07,
+            "va_degree": 0,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "overvoltage"
+          },
+          {
+            "bus_id": "BUS_LV_MAIN",
+            "name": "LV Main Switchboard (415 V)",
+            "vn_kv": 0.415,
+            "vm_pu": 1.0650657018029297,
+            "va_degree": 29.2132,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "overvoltage"
+          },
+          {
+            "bus_id": "BUS_LV_CRIT",
+            "name": "Critical Process Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 1.0558593196832153,
+            "va_degree": 29.0644,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "overvoltage"
+          },
+          {
+            "bus_id": "BUS_LV_NONCRIT",
+            "name": "General Facility Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 1.0511920306362028,
+            "va_degree": 28.989,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "overvoltage"
+          }
+        ],
+        "branch_loadings": [
+          {
+            "branch_id": "CBL_CRIT",
+            "name": "CBL_CRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_CRIT",
+            "i_from_ka": 1.0417,
+            "i_to_ka": 1.0417,
+            "i_ka": 1.0417,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 36.991873833109615,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 0.67677,
+            "q_from_mvar": 0.42185,
+            "pl_mw": 0.004766,
+            "ql_mvar": 0.005373,
+            "voltage_drop_percent": 0.921,
+            "overloaded": false
+          },
+          {
+            "branch_id": "CBL_NONCRIT",
+            "name": "CBL_NONCRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_NONCRIT",
+            "i_from_ka": 1.5695,
+            "i_to_ka": 1.5695,
+            "i_ka": 1.5695,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 55.734176440932046,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 1.01882,
+            "q_from_mvar": 0.63694,
+            "pl_mw": 0.010819,
+            "ql_mvar": 0.01222,
+            "voltage_drop_percent": 1.387,
+            "overloaded": false
+          }
+        ],
+        "transformer_loadings": [
+          {
+            "transformer_id": "TX_1",
+            "name": "TX_1 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 0.8708,
+            "i_hv_a": 42.714,
+            "i_lv_a": 1127.235,
+            "p_hv_mw": 0.8533,
+            "q_hv_mvar": 0.17364,
+            "p_lv_mw": -0.84779,
+            "q_lv_mvar": -0.16118,
+            "pl_mw": 0.005507,
+            "ql_mvar": 0.012454,
+            "loading_percent": 25.83553138623296,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          },
+          {
+            "transformer_id": "TX_2",
+            "name": "TX_2 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 0.8708,
+            "i_hv_a": 42.714,
+            "i_lv_a": 1127.235,
+            "p_hv_mw": 0.8533,
+            "q_hv_mvar": 0.17364,
+            "p_lv_mw": -0.84779,
+            "q_lv_mvar": -0.16118,
+            "pl_mw": 0.005507,
+            "ql_mvar": 0.012454,
+            "loading_percent": 25.83553138623296,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          }
+        ],
+        "power_balance": {
+          "total_grid_import_mw": 1.7066,
+          "total_grid_import_mvar": 0.34727,
+          "total_generation_mw": 0,
+          "total_generation_mvar": 0,
+          "total_load_mw": 1.68,
+          "total_load_mvar": 1.0412,
+          "total_shunt_q_mvar": -0.73643,
+          "total_losses_mw": 0.026599,
+          "total_losses_mvar": 0.0425,
+          "active_power_mismatch_mw": 0,
+          "reactive_power_mismatch_mvar": 0,
+          "balanced": true,
+          "tolerance_mw": 0.001,
+          "facility_power_factor": 0.97991806726678
+        },
+        "voltage_violations": [
+          "BUS_MV_IN: 1.0700 pu > 1.0500 pu",
+          "BUS_LV_MAIN: 1.0651 pu > 1.0500 pu",
+          "BUS_LV_CRIT: 1.0559 pu > 1.0500 pu",
+          "BUS_LV_NONCRIT: 1.0512 pu > 1.0500 pu"
+        ],
+        "overloaded_branches": [],
+        "overloaded_transformers": [],
+        "assumptions": [
+          "Balanced 3-phase positive-sequence AC power flow representation (pandapower)."
+        ],
+        "limitations": [
+          "Assumes balanced three-phase sinusoidal steady-state operation.",
+          "Harmonics, transient motor starting, and DC components are excluded."
+        ]
+      },
+      "min_pu": 1.0511920306362028,
+      "max_pu": 1.07,
+      "tx_pct": 25.83553138623296,
+      "feeder_pct": 55.734176440932046,
+      "losses_kw": 26.599,
+      "demand_kw": 1680,
+      "trials": [],
+      "reference": "7cf93577-5c03-4358-b520-87238ab3cf36/5",
+      "calculated_at": "2026-12-30T14:27:47.398225+00:00"
+    },
+    {
+      "load_pct": 120,
+      "voltage_delta_pu": 0,
+      "scenario_hash": "bd9880e852fac65557d695930f1b6c2d3a9d42cf92f827368ebb5af1339d7caf",
+      "outcome": "VIOLATION",
+      "solver_status": "converged",
+      "violations": [
+        {
+          "rule": "LF-005",
+          "component": "CBL_NONCRIT",
+          "value": 91.11721345655526,
+          "relation": "<=",
+          "limit": 80,
+          "unit": "%",
+          "investigate": "Compare parallel runs and confirm installation derating."
+        }
+      ],
+      "unknowns": [],
+      "measurements": {
+        "engine_name": "pandapower",
+        "engine_version": "3.0.0",
+        "algorithm": "nr",
+        "input_model_hash": "bd9880e852fac65557d695930f1b6c2d3a9d42cf92f827368ebb5af1339d7caf",
+        "converged": true,
+        "status": "converged",
+        "error_message": null,
+        "bus_voltages": [
+          {
+            "bus_id": "BUS_MV_IN",
+            "name": "MV Main Incomer (11.0 kV)",
+            "vn_kv": 11,
+            "vm_pu": 1,
+            "va_degree": 0,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": true,
+            "violation_type": null
+          },
+          {
+            "bus_id": "BUS_LV_MAIN",
+            "name": "LV Main Switchboard (415 V)",
+            "vn_kv": 0.415,
+            "vm_pu": 0.9871744409786781,
+            "va_degree": 28.6643,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": true,
+            "violation_type": null
+          },
+          {
+            "bus_id": "BUS_LV_CRIT",
+            "name": "Critical Process Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 0.972171602944389,
+            "va_degree": 28.4027,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": true,
+            "violation_type": null
+          },
+          {
+            "bus_id": "BUS_LV_NONCRIT",
+            "name": "General Facility Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 0.9644827779244087,
+            "va_degree": 28.2687,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": true,
+            "violation_type": null
+          }
+        ],
+        "branch_loadings": [
+          {
+            "branch_id": "CBL_CRIT",
+            "name": "CBL_CRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_CRIT",
+            "i_from_ka": 1.697,
+            "i_to_ka": 1.697,
+            "i_ka": 1.697,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 60.264383292815396,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 1.02065,
+            "q_from_mvar": 0.63901,
+            "pl_mw": 0.012649,
+            "ql_mvar": 0.014293,
+            "voltage_drop_percent": 1.5,
+            "overloaded": false
+          },
+          {
+            "branch_id": "CBL_NONCRIT",
+            "name": "CBL_NONCRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_NONCRIT",
+            "i_from_ka": 2.5658,
+            "i_to_ka": 2.5659,
+            "i_ka": 2.5659,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 91.11721345655526,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 1.54092,
+            "q_from_mvar": 0.96977,
+            "pl_mw": 0.028915,
+            "ql_mvar": 0.032693,
+            "voltage_drop_percent": 2.269,
+            "overloaded": true
+          }
+        ],
+        "transformer_loadings": [
+          {
+            "transformer_id": "TX_1",
+            "name": "TX_1 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 1.3916,
+            "i_hv_a": 73.039,
+            "i_lv_a": 1931.594,
+            "p_hv_mw": 1.28892,
+            "q_hv_mvar": 0.52456,
+            "p_lv_mw": -1.28078,
+            "q_lv_mvar": -0.48807,
+            "pl_mw": 0.00814,
+            "ql_mvar": 0.03649,
+            "loading_percent": 44.176961634159746,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          },
+          {
+            "transformer_id": "TX_2",
+            "name": "TX_2 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 1.3916,
+            "i_hv_a": 73.039,
+            "i_lv_a": 1931.594,
+            "p_hv_mw": 1.28892,
+            "q_hv_mvar": 0.52456,
+            "p_lv_mw": -1.28078,
+            "q_lv_mvar": -0.48807,
+            "pl_mw": 0.00814,
+            "ql_mvar": 0.03649,
+            "loading_percent": 44.176961634159746,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          }
+        ],
+        "power_balance": {
+          "total_grid_import_mw": 2.57784,
+          "total_grid_import_mvar": 1.04911,
+          "total_generation_mw": 0,
+          "total_generation_mvar": 0,
+          "total_load_mw": 2.52,
+          "total_load_mvar": 1.5618,
+          "total_shunt_q_mvar": -0.63265,
+          "total_losses_mw": 0.057845,
+          "total_losses_mvar": 0.119965,
+          "active_power_mismatch_mw": 0,
+          "reactive_power_mismatch_mvar": 0,
+          "balanced": true,
+          "tolerance_mw": 0.001,
+          "facility_power_factor": 0.9262331973712342
+        },
+        "voltage_violations": [],
+        "overloaded_branches": [
+          "CBL_NONCRIT: 91.12% > 80.0%"
+        ],
+        "overloaded_transformers": [],
+        "assumptions": [
+          "Balanced 3-phase positive-sequence AC power flow representation (pandapower)."
+        ],
+        "limitations": [
+          "Assumes balanced three-phase sinusoidal steady-state operation.",
+          "Harmonics, transient motor starting, and DC components are excluded."
+        ]
+      },
+      "min_pu": 0.9644827779244087,
+      "max_pu": 1,
+      "tx_pct": 44.176961634159746,
+      "feeder_pct": 91.11721345655526,
+      "losses_kw": 57.845,
+      "demand_kw": 2520,
+      "trials": [
+        {
+          "instruction": "set CBL_NONCRIT to 6 runs",
+          "cost_delta": 23400,
+          "component": "CBL_NONCRIT",
+          "before_pct": 91.11721345655526,
+          "limit_pct": 80,
+          "after_pct": 75.62325405155029,
+          "scenario_hash": "496a7614ab6a607d4ef0c11c789fac1f95400e842b689620901c60aca74b5770",
+          "min_pu": 0.9684078468972521,
+          "losses_kw": 52.781,
+          "outcome": "NO_VIOLATION_OBSERVED",
+          "violations": [],
+          "unknowns": []
+        },
+        {
+          "instruction": "set CBL_NONCRIT to 7 runs",
+          "cost_delta": 46800,
+          "component": "CBL_NONCRIT",
+          "before_pct": 91.11721345655526,
+          "limit_pct": 80,
+          "after_pct": 64.63420616311485,
+          "scenario_hash": "380e89d4c8e300b0432b082f0882c4c9f0b4e819ea661949fd3016f7f21f7ae1",
+          "min_pu": 0.9711905592264731,
+          "losses_kw": 49.215,
+          "outcome": "NO_VIOLATION_OBSERVED",
+          "violations": [],
+          "unknowns": []
+        }
+      ],
+      "reference": "7cf93577-5c03-4358-b520-87238ab3cf36/6",
+      "calculated_at": "2026-12-30T14:27:47.653551+00:00"
+    },
+    {
+      "load_pct": 120,
+      "voltage_delta_pu": -0.07,
+      "scenario_hash": "5a93b30f84698cc67fd9c295fba531b2c768cdef41b4559d403282bf001e4850",
+      "outcome": "VIOLATION",
+      "solver_status": "converged",
+      "violations": [
+        {
+          "rule": "LF-002",
+          "component": "BUS_MV_IN",
+          "value": 0.9299999999999999,
+          "relation": ">=",
+          "limit": 0.95,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-002",
+          "component": "BUS_LV_MAIN",
+          "value": 0.9151082816857871,
+          "relation": ">=",
+          "limit": 0.95,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-002",
+          "component": "BUS_LV_CRIT",
+          "value": 0.8988803022823515,
+          "relation": ">=",
+          "limit": 0.95,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-002",
+          "component": "BUS_LV_NONCRIT",
+          "value": 0.8905278630512111,
+          "relation": ">=",
+          "limit": 0.95,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-005",
+          "component": "CBL_NONCRIT",
+          "value": 98.68414765282427,
+          "relation": "<=",
+          "limit": 80,
+          "unit": "%",
+          "investigate": "Compare parallel runs and confirm installation derating."
+        }
+      ],
+      "unknowns": [],
+      "measurements": {
+        "engine_name": "pandapower",
+        "engine_version": "3.0.0",
+        "algorithm": "nr",
+        "input_model_hash": "5a93b30f84698cc67fd9c295fba531b2c768cdef41b4559d403282bf001e4850",
+        "converged": true,
+        "status": "converged",
+        "error_message": null,
+        "bus_voltages": [
+          {
+            "bus_id": "BUS_MV_IN",
+            "name": "MV Main Incomer (11.0 kV)",
+            "vn_kv": 11,
+            "vm_pu": 0.9299999999999999,
+            "va_degree": 0,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "undervoltage"
+          },
+          {
+            "bus_id": "BUS_LV_MAIN",
+            "name": "LV Main Switchboard (415 V)",
+            "vn_kv": 0.415,
+            "vm_pu": 0.9151082816857871,
+            "va_degree": 28.4544,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "undervoltage"
+          },
+          {
+            "bus_id": "BUS_LV_CRIT",
+            "name": "Critical Process Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 0.8988803022823515,
+            "va_degree": 28.1492,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "undervoltage"
+          },
+          {
+            "bus_id": "BUS_LV_NONCRIT",
+            "name": "General Facility Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 0.8905278630512111,
+            "va_degree": 27.9923,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "undervoltage"
+          }
+        ],
+        "branch_loadings": [
+          {
+            "branch_id": "CBL_CRIT",
+            "name": "CBL_CRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_CRIT",
+            "i_from_ka": 1.8354,
+            "i_to_ka": 1.8354,
+            "i_ka": 1.8354,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 65.17811320536585,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 1.0228,
+            "q_from_mvar": 0.64144,
+            "pl_mw": 0.014795,
+            "ql_mvar": 0.016723,
+            "voltage_drop_percent": 1.623,
+            "overloaded": false
+          },
+          {
+            "branch_id": "CBL_NONCRIT",
+            "name": "CBL_NONCRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_NONCRIT",
+            "i_from_ka": 2.7789,
+            "i_to_ka": 2.7789,
+            "i_ka": 2.7789,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 98.68414765282427,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 1.54592,
+            "q_from_mvar": 0.97543,
+            "pl_mw": 0.033917,
+            "ql_mvar": 0.038353,
+            "voltage_drop_percent": 2.458,
+            "overloaded": true
+          }
+        ],
+        "transformer_loadings": [
+          {
+            "transformer_id": "TX_1",
+            "name": "TX_1 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 1.4173,
+            "i_hv_a": 79.987,
+            "i_lv_a": 2116.129,
+            "p_hv_mw": 1.29299,
+            "q_hv_mvar": 0.58039,
+            "p_lv_mw": -1.28436,
+            "q_lv_mvar": -0.53661,
+            "pl_mw": 0.008633,
+            "ql_mvar": 0.043779,
+            "loading_percent": 48.379475494901186,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          },
+          {
+            "transformer_id": "TX_2",
+            "name": "TX_2 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 1.4173,
+            "i_hv_a": 79.987,
+            "i_lv_a": 2116.129,
+            "p_hv_mw": 1.29299,
+            "q_hv_mvar": 0.58039,
+            "p_lv_mw": -1.28436,
+            "q_lv_mvar": -0.53661,
+            "pl_mw": 0.008633,
+            "ql_mvar": 0.043779,
+            "loading_percent": 48.379475494901186,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          }
+        ],
+        "power_balance": {
+          "total_grid_import_mw": 2.58598,
+          "total_grid_import_mvar": 1.16078,
+          "total_generation_mw": 0,
+          "total_generation_mvar": 0,
+          "total_load_mw": 2.52,
+          "total_load_mvar": 1.5618,
+          "total_shunt_q_mvar": -0.54366,
+          "total_losses_mw": 0.065979,
+          "total_losses_mvar": 0.142633,
+          "active_power_mismatch_mw": 0,
+          "reactive_power_mismatch_mvar": 0,
+          "balanced": true,
+          "tolerance_mw": 0.001,
+          "facility_power_factor": 0.9123056198913514
+        },
+        "voltage_violations": [
+          "BUS_MV_IN: 0.9300 pu < 0.9500 pu",
+          "BUS_LV_MAIN: 0.9151 pu < 0.9500 pu",
+          "BUS_LV_CRIT: 0.8989 pu < 0.9500 pu",
+          "BUS_LV_NONCRIT: 0.8905 pu < 0.9500 pu"
+        ],
+        "overloaded_branches": [
+          "CBL_NONCRIT: 98.68% > 80.0%"
+        ],
+        "overloaded_transformers": [],
+        "assumptions": [
+          "Balanced 3-phase positive-sequence AC power flow representation (pandapower)."
+        ],
+        "limitations": [
+          "Assumes balanced three-phase sinusoidal steady-state operation.",
+          "Harmonics, transient motor starting, and DC components are excluded."
+        ]
+      },
+      "min_pu": 0.8905278630512111,
+      "max_pu": 0.9299999999999999,
+      "tx_pct": 48.379475494901186,
+      "feeder_pct": 98.68414765282427,
+      "losses_kw": 65.979,
+      "demand_kw": 2520,
+      "trials": [
+        {
+          "instruction": "set CBL_NONCRIT to 6 runs",
+          "cost_delta": 23400,
+          "component": "CBL_NONCRIT",
+          "before_pct": 98.68414765282427,
+          "limit_pct": 80,
+          "after_pct": 81.84345046128729,
+          "scenario_hash": "f40501b7ac196c8298f466da65b71280de0a779b3031927fb4550241d25c06cc",
+          "min_pu": 0.8948077360948492,
+          "losses_kw": 59.986,
+          "outcome": "VIOLATION",
+          "violations": [
+            {
+              "rule": "LF-002",
+              "component": "BUS_MV_IN",
+              "value": 0.9299999999999999,
+              "relation": ">=",
+              "limit": 0.95,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            },
+            {
+              "rule": "LF-002",
+              "component": "BUS_LV_MAIN",
+              "value": 0.9151892184610945,
+              "relation": ">=",
+              "limit": 0.95,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            },
+            {
+              "rule": "LF-002",
+              "component": "BUS_LV_CRIT",
+              "value": 0.8989627293727744,
+              "relation": ">=",
+              "limit": 0.95,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            },
+            {
+              "rule": "LF-002",
+              "component": "BUS_LV_NONCRIT",
+              "value": 0.8948077360948492,
+              "relation": ">=",
+              "limit": 0.95,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            },
+            {
+              "rule": "LF-005",
+              "component": "CBL_NONCRIT",
+              "value": 81.84345046128729,
+              "relation": "<=",
+              "limit": 80,
+              "unit": "%",
+              "investigate": "Compare parallel runs and confirm installation derating."
+            }
+          ],
+          "unknowns": []
+        },
+        {
+          "instruction": "set CBL_NONCRIT to 7 runs",
+          "cost_delta": 46800,
+          "component": "CBL_NONCRIT",
+          "before_pct": 98.68414765282427,
+          "limit_pct": 80,
+          "after_pct": 69.91478207225319,
+          "scenario_hash": "c724cc0d50b51f49cd627233c58dd13ce6bdfd32b0fb3443d612f131fb677a8b",
+          "min_pu": 0.8978377528082929,
+          "losses_kw": 55.775,
+          "outcome": "VIOLATION",
+          "violations": [
+            {
+              "rule": "LF-002",
+              "component": "BUS_MV_IN",
+              "value": 0.9299999999999999,
+              "relation": ">=",
+              "limit": 0.95,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            },
+            {
+              "rule": "LF-002",
+              "component": "BUS_LV_MAIN",
+              "value": 0.915246078025539,
+              "relation": ">=",
+              "limit": 0.95,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            },
+            {
+              "rule": "LF-002",
+              "component": "BUS_LV_CRIT",
+              "value": 0.8990206357441234,
+              "relation": ">=",
+              "limit": 0.95,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            },
+            {
+              "rule": "LF-002",
+              "component": "BUS_LV_NONCRIT",
+              "value": 0.8978377528082929,
+              "relation": ">=",
+              "limit": 0.95,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            }
+          ],
+          "unknowns": []
+        }
+      ],
+      "reference": "7cf93577-5c03-4358-b520-87238ab3cf36/7",
+      "calculated_at": "2026-12-30T14:27:47.917378+00:00"
+    },
+    {
+      "load_pct": 120,
+      "voltage_delta_pu": 0.07,
+      "scenario_hash": "a6367397b38c97eb45dd6f7f358f3b179746e79df466c124562fdacc65c757eb",
+      "outcome": "VIOLATION",
+      "solver_status": "converged",
+      "violations": [
+        {
+          "rule": "LF-002",
+          "component": "BUS_MV_IN",
+          "value": 1.07,
+          "relation": "<=",
+          "limit": 1.05,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-002",
+          "component": "BUS_LV_MAIN",
+          "value": 1.0589890285154657,
+          "relation": "<=",
+          "limit": 1.05,
+          "unit": "pu",
+          "investigate": "Compare upstream voltage and feeder drop at the same demand."
+        },
+        {
+          "rule": "LF-005",
+          "component": "CBL_NONCRIT",
+          "value": 84.6714657790777,
+          "relation": "<=",
+          "limit": 80,
+          "unit": "%",
+          "investigate": "Compare parallel runs and confirm installation derating."
+        }
+      ],
+      "unknowns": [],
+      "measurements": {
+        "engine_name": "pandapower",
+        "engine_version": "3.0.0",
+        "algorithm": "nr",
+        "input_model_hash": "a6367397b38c97eb45dd6f7f358f3b179746e79df466c124562fdacc65c757eb",
+        "converged": true,
+        "status": "converged",
+        "error_message": null,
+        "bus_voltages": [
+          {
+            "bus_id": "BUS_MV_IN",
+            "name": "MV Main Incomer (11.0 kV)",
+            "vn_kv": 11,
+            "vm_pu": 1.07,
+            "va_degree": 0,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "overvoltage"
+          },
+          {
+            "bus_id": "BUS_LV_MAIN",
+            "name": "LV Main Switchboard (415 V)",
+            "vn_kv": 0.415,
+            "vm_pu": 1.0589890285154657,
+            "va_degree": 28.8324,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": false,
+            "violation_type": "overvoltage"
+          },
+          {
+            "bus_id": "BUS_LV_CRIT",
+            "name": "Critical Process Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 1.0450335012119967,
+            "va_degree": 28.6056,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": true,
+            "violation_type": null
+          },
+          {
+            "bus_id": "BUS_LV_NONCRIT",
+            "name": "General Facility Panel",
+            "vn_kv": 0.415,
+            "vm_pu": 1.037905537008837,
+            "va_degree": 28.4898,
+            "v_min_pu": 0.95,
+            "v_max_pu": 1.05,
+            "within_limits": true,
+            "violation_type": null
+          }
+        ],
+        "branch_loadings": [
+          {
+            "branch_id": "CBL_CRIT",
+            "name": "CBL_CRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_CRIT",
+            "i_from_ka": 1.5787,
+            "i_to_ka": 1.5787,
+            "i_ka": 1.5787,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 56.06262578183756,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 1.01895,
+            "q_from_mvar": 0.63708,
+            "pl_mw": 0.010946,
+            "ql_mvar": 0.012365,
+            "voltage_drop_percent": 1.396,
+            "overloaded": false
+          },
+          {
+            "branch_id": "CBL_NONCRIT",
+            "name": "CBL_NONCRIT (5x 400mm² Cu)",
+            "from_bus_id": "BUS_LV_MAIN",
+            "to_bus_id": "BUS_LV_NONCRIT",
+            "i_from_ka": 2.3843,
+            "i_to_ka": 2.3843,
+            "i_ka": 2.3843,
+            "max_i_ka": 2.8160000000000003,
+            "loading_percent": 84.6714657790777,
+            "max_allowed_loading_percent": 80,
+            "p_from_mw": 1.53697,
+            "q_from_mvar": 0.96531,
+            "pl_mw": 0.024969,
+            "ql_mvar": 0.028226,
+            "voltage_drop_percent": 2.108,
+            "overloaded": true
+          }
+        ],
+        "transformer_loadings": [
+          {
+            "transformer_id": "TX_1",
+            "name": "TX_1 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 1.3684,
+            "i_hv_a": 67.122,
+            "i_lv_a": 1774.382,
+            "p_hv_mw": 1.28585,
+            "q_hv_mvar": 0.46797,
+            "p_lv_mw": -1.27796,
+            "q_lv_mvar": -0.43717,
+            "pl_mw": 0.007891,
+            "ql_mvar": 0.030804,
+            "loading_percent": 40.59811431155866,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          },
+          {
+            "transformer_id": "TX_2",
+            "name": "TX_2 (3150 kVA)",
+            "hv_bus_id": "BUS_MV_IN",
+            "lv_bus_id": "BUS_LV_MAIN",
+            "sn_mva": 3.15,
+            "s_actual_mva": 1.3684,
+            "i_hv_a": 67.122,
+            "i_lv_a": 1774.382,
+            "p_hv_mw": 1.28585,
+            "q_hv_mvar": 0.46797,
+            "p_lv_mw": -1.27796,
+            "q_lv_mvar": -0.43717,
+            "pl_mw": 0.007891,
+            "ql_mvar": 0.030804,
+            "loading_percent": 40.59811431155866,
+            "max_allowed_loading_percent": 80,
+            "overloaded": false
+          }
+        ],
+        "power_balance": {
+          "total_grid_import_mw": 2.5717,
+          "total_grid_import_mvar": 0.93595,
+          "total_generation_mw": 0,
+          "total_generation_mvar": 0,
+          "total_load_mw": 2.52,
+          "total_load_mvar": 1.5618,
+          "total_shunt_q_mvar": -0.72805,
+          "total_losses_mw": 0.051698,
+          "total_losses_mvar": 0.1022,
+          "active_power_mismatch_mw": 0,
+          "reactive_power_mismatch_mvar": 0,
+          "balanced": true,
+          "tolerance_mw": 0.001,
+          "facility_power_factor": 0.9397010432356098
+        },
+        "voltage_violations": [
+          "BUS_MV_IN: 1.0700 pu > 1.0500 pu",
+          "BUS_LV_MAIN: 1.0590 pu > 1.0500 pu"
+        ],
+        "overloaded_branches": [
+          "CBL_NONCRIT: 84.67% > 80.0%"
+        ],
+        "overloaded_transformers": [],
+        "assumptions": [
+          "Balanced 3-phase positive-sequence AC power flow representation (pandapower)."
+        ],
+        "limitations": [
+          "Assumes balanced three-phase sinusoidal steady-state operation.",
+          "Harmonics, transient motor starting, and DC components are excluded."
+        ]
+      },
+      "min_pu": 1.037905537008837,
+      "max_pu": 1.07,
+      "tx_pct": 40.59811431155866,
+      "feeder_pct": 84.6714657790777,
+      "losses_kw": 51.698,
+      "demand_kw": 2520,
+      "trials": [
+        {
+          "instruction": "set CBL_NONCRIT to 6 runs",
+          "cost_delta": 23400,
+          "component": "CBL_NONCRIT",
+          "before_pct": 84.6714657790777,
+          "limit_pct": 80,
+          "after_pct": 70.31376468364336,
+          "scenario_hash": "cbc5da3889ef852fcf135faf7d727240cf5ab2ef4a1f506b60902b621c2e0721",
+          "min_pu": 1.0415336593602458,
+          "losses_kw": 47.356,
+          "outcome": "VIOLATION",
+          "violations": [
+            {
+              "rule": "LF-002",
+              "component": "BUS_MV_IN",
+              "value": 1.07,
+              "relation": "<=",
+              "limit": 1.05,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            },
+            {
+              "rule": "LF-002",
+              "component": "BUS_LV_MAIN",
+              "value": 1.0590393526045134,
+              "relation": "<=",
+              "limit": 1.05,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            }
+          ],
+          "unknowns": []
+        },
+        {
+          "instruction": "set CBL_NONCRIT to 7 runs",
+          "cost_delta": 46800,
+          "component": "CBL_NONCRIT",
+          "before_pct": 84.6714657790777,
+          "limit_pct": 80,
+          "after_pct": 60.12030650462361,
+          "scenario_hash": "144fcddae331e0b3828451649d9c057a5aaee188b19af2d9c46c06a116764f31",
+          "min_pu": 1.044108629507671,
+          "losses_kw": 44.292,
+          "outcome": "VIOLATION",
+          "violations": [
+            {
+              "rule": "LF-002",
+              "component": "BUS_MV_IN",
+              "value": 1.07,
+              "relation": "<=",
+              "limit": 1.05,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            },
+            {
+              "rule": "LF-002",
+              "component": "BUS_LV_MAIN",
+              "value": 1.0590748742413187,
+              "relation": "<=",
+              "limit": 1.05,
+              "unit": "pu",
+              "investigate": "Compare upstream voltage and feeder drop at the same demand."
+            }
+          ],
+          "unknowns": []
+        }
+      ],
+      "reference": "7cf93577-5c03-4358-b520-87238ab3cf36/8",
+      "calculated_at": "2026-12-30T14:27:48.180054+00:00"
+    }
+  ],
+  "canonical": {
+    "schema_version": "1.0.0",
+    "project_id": null,
+    "network_id": "NET_DUAL_TRANSFORMER_1",
+    "name": "Industrial Manufacturing Facility — Electrical Distribution Design — Dual Transformer",
+    "frequency_hz": 50,
+    "sn_mva_base": 100,
+    "architecture_type": "dual_transformer",
+    "version": 1,
+    "buses": [
+      {
+        "id": "BUS_MV_IN",
+        "name": "MV Main Incomer (11.0 kV)",
+        "component_type": "bus",
+        "voltage_level_kv": 11,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": null,
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": null,
+        "display": {
+          "x": 400,
+          "y": 40,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "bus_type": "slack",
+        "v_min_pu": 0.95,
+        "v_max_pu": 1.05,
+        "is_critical_bus": false
+      },
+      {
+        "id": "BUS_LV_MAIN",
+        "name": "LV Main Switchboard (415 V)",
+        "component_type": "bus",
+        "voltage_level_kv": 0.415,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": null,
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": null,
+        "display": {
+          "x": 400,
+          "y": 310,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "bus_type": "busbar",
+        "v_min_pu": 0.95,
+        "v_max_pu": 1.05,
+        "is_critical_bus": true
+      },
+      {
+        "id": "BUS_LV_CRIT",
+        "name": "Critical Process Panel",
+        "component_type": "bus",
+        "voltage_level_kv": 0.415,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": null,
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": null,
+        "display": {
+          "x": 240,
+          "y": 460,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "bus_type": "busbar",
+        "v_min_pu": 0.95,
+        "v_max_pu": 1.05,
+        "is_critical_bus": true
+      },
+      {
+        "id": "BUS_LV_NONCRIT",
+        "name": "General Facility Panel",
+        "component_type": "bus",
+        "voltage_level_kv": 0.415,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": null,
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": null,
+        "display": {
+          "x": 560,
+          "y": 460,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "bus_type": "busbar",
+        "v_min_pu": 0.95,
+        "v_max_pu": 1.05,
+        "is_critical_bus": false
+      }
+    ],
+    "grid_sources": [
+      {
+        "id": "GRID_UTILITY",
+        "name": "Utility Grid Supply",
+        "component_type": "grid_source",
+        "voltage_level_kv": 11,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": null,
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": null,
+        "display": {
+          "x": 400,
+          "y": -70,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "bus_id": "BUS_MV_IN",
+        "vm_pu": 1,
+        "va_degree": 0,
+        "s_sc_max_mva": 250,
+        "s_sc_min_mva": 175,
+        "rx_max": 0.1,
+        "rx_min": 0.1
+      }
+    ],
+    "generators": [
+      {
+        "id": "GEN_BACKUP_1",
+        "name": "Backup Diesel Gen (1500 kVA)",
+        "component_type": "generator",
+        "voltage_level_kv": 0.415,
+        "in_service": false,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": "GEN-LV-1500",
+        "parameter_source": "catalog",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": 195000,
+        "display": {
+          "x": 80,
+          "y": 310,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "bus_id": "BUS_LV_MAIN",
+        "gen_type": "diesel",
+        "p_mw": 1.2,
+        "sn_mva": 1.5,
+        "vm_pu": 1,
+        "cos_phi": 0.8,
+        "xd_ss_pu": 0.14,
+        "rd_ss_pu": 0.02,
+        "is_backup_only": true,
+        "slack": false
+      }
+    ],
+    "transformers": [
+      {
+        "id": "TX_1",
+        "name": "TX_1 (3150 kVA)",
+        "component_type": "transformer",
+        "voltage_level_kv": 11,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": "TX-11-0415-3150",
+        "parameter_source": "catalog",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": 98000,
+        "display": {
+          "x": 280,
+          "y": 180,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "hv_bus_id": "BUS_MV_IN",
+        "lv_bus_id": "BUS_LV_MAIN",
+        "sn_mva": 3.15,
+        "vn_hv_kv": 11,
+        "vn_lv_kv": 0.415,
+        "vk_percent": 6,
+        "vkr_percent": 0.78,
+        "pfe_kw": 3.4,
+        "i0_percent": 0.1,
+        "vector_group": "Dyn11",
+        "cooling_type": "ONAN",
+        "shift_degree": -30,
+        "tap_pos": 0,
+        "tap_min": -2,
+        "tap_max": 2,
+        "tap_step_percent": 2.5,
+        "max_loading_percent": 80
+      },
+      {
+        "id": "TX_2",
+        "name": "TX_2 (3150 kVA)",
+        "component_type": "transformer",
+        "voltage_level_kv": 11,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": "TX-11-0415-3150",
+        "parameter_source": "catalog",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": 98000,
+        "display": {
+          "x": 520,
+          "y": 180,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "hv_bus_id": "BUS_MV_IN",
+        "lv_bus_id": "BUS_LV_MAIN",
+        "sn_mva": 3.15,
+        "vn_hv_kv": 11,
+        "vn_lv_kv": 0.415,
+        "vk_percent": 6,
+        "vkr_percent": 0.78,
+        "pfe_kw": 3.4,
+        "i0_percent": 0.1,
+        "vector_group": "Dyn11",
+        "cooling_type": "ONAN",
+        "shift_degree": -30,
+        "tap_pos": 0,
+        "tap_min": -2,
+        "tap_max": 2,
+        "tap_step_percent": 2.5,
+        "max_loading_percent": 80
+      }
+    ],
+    "cables": [
+      {
+        "id": "CBL_CRIT",
+        "name": "CBL_CRIT (5x 400mm² Cu)",
+        "component_type": "cable",
+        "voltage_level_kv": 0.415,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": "CBL-LV-CU-400",
+        "parameter_source": "catalog",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": 117000,
+        "display": {
+          "x": 0,
+          "y": 0,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "from_bus_id": "BUS_LV_MAIN",
+        "to_bus_id": "BUS_LV_CRIT",
+        "length_km": 0.12,
+        "r_ohm_per_km": 0.061,
+        "x_ohm_per_km": 0.069,
+        "c_nf_per_km": 480,
+        "max_i_ka": 0.5632,
+        "cross_section_mm2": 400,
+        "conductor_material": "Cu",
+        "parallel_runs": 5,
+        "derating_factor": 0.88,
+        "installation_method": "cable_tray_perforated",
+        "max_loading_percent": 80,
+        "short_time_withstand_ka": 57.2
+      },
+      {
+        "id": "CBL_NONCRIT",
+        "name": "CBL_NONCRIT (5x 400mm² Cu)",
+        "component_type": "cable",
+        "voltage_level_kv": 0.415,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": "CBL-LV-CU-400",
+        "parameter_source": "catalog",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": 117000,
+        "display": {
+          "x": 0,
+          "y": 0,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "from_bus_id": "BUS_LV_MAIN",
+        "to_bus_id": "BUS_LV_NONCRIT",
+        "length_km": 0.12,
+        "r_ohm_per_km": 0.061,
+        "x_ohm_per_km": 0.069,
+        "c_nf_per_km": 480,
+        "max_i_ka": 0.5632,
+        "cross_section_mm2": 400,
+        "conductor_material": "Cu",
+        "parallel_runs": 5,
+        "derating_factor": 0.88,
+        "installation_method": "cable_tray_perforated",
+        "max_loading_percent": 80,
+        "short_time_withstand_ka": 57.2
+      }
+    ],
+    "lines": [],
+    "loads": [
+      {
+        "id": "LOAD_CRITICAL",
+        "name": "Critical Industrial Loads",
+        "component_type": "load",
+        "voltage_level_kv": 0.415,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": null,
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": null,
+        "display": {
+          "x": 240,
+          "y": 580,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "bus_id": "BUS_LV_CRIT",
+        "p_mw": 0.84,
+        "q_mvar": 0.5206,
+        "power_factor": 0.85,
+        "is_critical": true,
+        "demand_factor": 1,
+        "load_group": "critical"
+      },
+      {
+        "id": "LOAD_NONCRIT",
+        "name": "Non-Critical Industrial Loads",
+        "component_type": "load",
+        "voltage_level_kv": 0.415,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": null,
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": null,
+        "display": {
+          "x": 560,
+          "y": 580,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "bus_id": "BUS_LV_NONCRIT",
+        "p_mw": 1.26,
+        "q_mvar": 0.7809,
+        "power_factor": 0.85,
+        "is_critical": false,
+        "demand_factor": 1,
+        "load_group": "non_critical"
+      }
+    ],
+    "static_generators": [],
+    "battery_storages": [],
+    "shunt_capacitors": [
+      {
+        "id": "CAP_BANK_1",
+        "name": "APFC Bank (500 kvar)",
+        "component_type": "shunt_capacitor",
+        "voltage_level_kv": 0.415,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": "CAP-LV-500",
+        "parameter_source": "calculated",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": 14200,
+        "display": {
+          "x": 0,
+          "y": 0,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "bus_id": "BUS_LV_MAIN",
+        "q_mvar": 0.6492,
+        "p_mw": 0,
+        "steps": 10,
+        "step_active": 10
+      }
+    ],
+    "switches": [],
+    "circuit_breakers": [
+      {
+        "id": "CB_MV_TX_1",
+        "name": "MV VCB TX_1",
+        "component_type": "circuit_breaker",
+        "voltage_level_kv": 11,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": "CB-MV-1250-31",
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": 14500,
+        "display": {
+          "x": 0,
+          "y": 0,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "bus_id": "BUS_MV_IN",
+        "protected_element_id": "TX_1",
+        "rated_current_a": 1250,
+        "breaking_capacity_ka": 31.5,
+        "making_capacity_ka": null,
+        "closed": true
+      },
+      {
+        "id": "CB_LV_TX_1",
+        "name": "LV ACB TX_1",
+        "component_type": "circuit_breaker",
+        "voltage_level_kv": 0.415,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": "CB-LV-ACB-6300-120",
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": 21500,
+        "display": {
+          "x": 0,
+          "y": 0,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "bus_id": "BUS_LV_MAIN",
+        "protected_element_id": "TX_1",
+        "rated_current_a": 6300,
+        "breaking_capacity_ka": 120,
+        "making_capacity_ka": null,
+        "closed": true
+      },
+      {
+        "id": "CB_MV_TX_2",
+        "name": "MV VCB TX_2",
+        "component_type": "circuit_breaker",
+        "voltage_level_kv": 11,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": "CB-MV-1250-31",
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": 14500,
+        "display": {
+          "x": 0,
+          "y": 0,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "bus_id": "BUS_MV_IN",
+        "protected_element_id": "TX_2",
+        "rated_current_a": 1250,
+        "breaking_capacity_ka": 31.5,
+        "making_capacity_ka": null,
+        "closed": true
+      },
+      {
+        "id": "CB_LV_TX_2",
+        "name": "LV ACB TX_2",
+        "component_type": "circuit_breaker",
+        "voltage_level_kv": 0.415,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": "CB-LV-ACB-6300-120",
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": 21500,
+        "display": {
+          "x": 0,
+          "y": 0,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "bus_id": "BUS_LV_MAIN",
+        "protected_element_id": "TX_2",
+        "rated_current_a": 6300,
+        "breaking_capacity_ka": 120,
+        "making_capacity_ka": null,
+        "closed": true
+      },
+      {
+        "id": "CB_CBL_CRIT",
+        "name": "Feeder Breaker CBL_CRIT",
+        "component_type": "circuit_breaker",
+        "voltage_level_kv": 0.415,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": "CB-LV-ACB-6300-120",
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": 21500,
+        "display": {
+          "x": 0,
+          "y": 0,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "bus_id": "BUS_LV_MAIN",
+        "protected_element_id": "CBL_CRIT",
+        "rated_current_a": 6300,
+        "breaking_capacity_ka": 120,
+        "making_capacity_ka": null,
+        "closed": true
+      },
+      {
+        "id": "CB_CBL_NONCRIT",
+        "name": "Feeder Breaker CBL_NONCRIT",
+        "component_type": "circuit_breaker",
+        "voltage_level_kv": 0.415,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": "CB-LV-ACB-6300-120",
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": 21500,
+        "display": {
+          "x": 0,
+          "y": 0,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "bus_id": "BUS_LV_MAIN",
+        "protected_element_id": "CBL_NONCRIT",
+        "rated_current_a": 6300,
+        "breaking_capacity_ka": 120,
+        "making_capacity_ka": null,
+        "closed": true
+      }
+    ],
+    "protection_relays": [
+      {
+        "id": "REL_MV_TX_1",
+        "name": "MV Overcurrent Relay TX_1",
+        "component_type": "protection_relay",
+        "voltage_level_kv": 11,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": null,
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": null,
+        "display": {
+          "x": 0,
+          "y": 0,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "breaker_id": "CB_MV_TX_1",
+        "protected_element_id": "TX_1",
+        "upstream_relay_id": null,
+        "curve_type": "IEC_SI",
+        "pickup_current_a": 190.1,
+        "tms": 0.4,
+        "instantaneous_pickup_a": null,
+        "has_earth_fault": true
+      },
+      {
+        "id": "REL_LV_TX_1",
+        "name": "LV Incomer Relay TX_1",
+        "component_type": "protection_relay",
+        "voltage_level_kv": 0.415,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": null,
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": null,
+        "display": {
+          "x": 0,
+          "y": 0,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "breaker_id": "CB_LV_TX_1",
+        "protected_element_id": "TX_1",
+        "upstream_relay_id": "REL_MV_TX_1",
+        "curve_type": "IEC_SI",
+        "pickup_current_a": 4601.4,
+        "tms": 0.22,
+        "instantaneous_pickup_a": null,
+        "has_earth_fault": true
+      },
+      {
+        "id": "REL_MV_TX_2",
+        "name": "MV Overcurrent Relay TX_2",
+        "component_type": "protection_relay",
+        "voltage_level_kv": 11,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": null,
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": null,
+        "display": {
+          "x": 0,
+          "y": 0,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "breaker_id": "CB_MV_TX_2",
+        "protected_element_id": "TX_2",
+        "upstream_relay_id": null,
+        "curve_type": "IEC_SI",
+        "pickup_current_a": 190.1,
+        "tms": 0.4,
+        "instantaneous_pickup_a": null,
+        "has_earth_fault": true
+      },
+      {
+        "id": "REL_LV_TX_2",
+        "name": "LV Incomer Relay TX_2",
+        "component_type": "protection_relay",
+        "voltage_level_kv": 0.415,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": null,
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": null,
+        "display": {
+          "x": 0,
+          "y": 0,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "breaker_id": "CB_LV_TX_2",
+        "protected_element_id": "TX_2",
+        "upstream_relay_id": "REL_MV_TX_2",
+        "curve_type": "IEC_SI",
+        "pickup_current_a": 4601.4,
+        "tms": 0.22,
+        "instantaneous_pickup_a": null,
+        "has_earth_fault": true
+      },
+      {
+        "id": "REL_CBL_CRIT",
+        "name": "Feeder Relay CBL_CRIT",
+        "component_type": "protection_relay",
+        "voltage_level_kv": 0.415,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": null,
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": null,
+        "display": {
+          "x": 0,
+          "y": 0,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "breaker_id": "CB_CBL_CRIT",
+        "protected_element_id": "CBL_CRIT",
+        "upstream_relay_id": "REL_LV_TX_1",
+        "curve_type": "IEC_SI",
+        "pickup_current_a": 1682,
+        "tms": 0.02,
+        "instantaneous_pickup_a": null,
+        "has_earth_fault": true
+      },
+      {
+        "id": "REL_CBL_NONCRIT",
+        "name": "Feeder Relay CBL_NONCRIT",
+        "component_type": "protection_relay",
+        "voltage_level_kv": 0.415,
+        "in_service": true,
+        "manufacturer": null,
+        "model_name": null,
+        "catalog_code": null,
+        "parameter_source": "user",
+        "validation_status": "unvalidated",
+        "last_modified_version": 1,
+        "unit_cost_usd": null,
+        "display": {
+          "x": 0,
+          "y": 0,
+          "orientation": "horizontal",
+          "group_label": null
+        },
+        "breaker_id": "CB_CBL_NONCRIT",
+        "protected_element_id": "CBL_NONCRIT",
+        "upstream_relay_id": "REL_LV_TX_1",
+        "curve_type": "IEC_SI",
+        "pickup_current_a": 2523,
+        "tms": 0.02,
+        "instantaneous_pickup_a": null,
+        "has_earth_fault": true
+      }
+    ],
+    "connections": [
+      {
+        "id": "CONN_TX_1_HV",
+        "from_component_id": "BUS_MV_IN",
+        "to_component_id": "TX_1",
+        "connection_type": "transformer"
+      },
+      {
+        "id": "CONN_TX_1_LV",
+        "from_component_id": "TX_1",
+        "to_component_id": "BUS_LV_MAIN",
+        "connection_type": "transformer"
+      },
+      {
+        "id": "CONN_TX_2_HV",
+        "from_component_id": "BUS_MV_IN",
+        "to_component_id": "TX_2",
+        "connection_type": "transformer"
+      },
+      {
+        "id": "CONN_TX_2_LV",
+        "from_component_id": "TX_2",
+        "to_component_id": "BUS_LV_MAIN",
+        "connection_type": "transformer"
+      },
+      {
+        "id": "CONN_CBL_CRIT",
+        "from_component_id": "BUS_LV_MAIN",
+        "to_component_id": "BUS_LV_CRIT",
+        "connection_type": "branch"
+      },
+      {
+        "id": "CONN_CBL_NONCRIT",
+        "from_component_id": "BUS_LV_MAIN",
+        "to_component_id": "BUS_LV_NONCRIT",
+        "connection_type": "branch"
+      }
+    ],
+    "assumptions": [
+      "ASSUMPTION: Demand factor assumed as 0.85.",
+      "ASSUMPTION: Total connected load derived from max demand / demand factor = 2352.94 kW.",
+      "Backup diesel generator modeled as standby (off-line during normal grid-parallel operation; dispatched on N-1 source outage)."
+    ]
+  }
+}

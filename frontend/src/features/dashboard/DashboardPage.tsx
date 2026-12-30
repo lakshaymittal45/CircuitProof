@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Activity, AlertCircle, CheckCircle2, Cpu, Layers, ShieldCheck, Sparkles, Wrench } from "lucide-react";
 import { api } from "../../services/api";
 import type { Project } from "../../types/circuitproof";
+import { ChangeReview } from "../operations/ChangeReview";
 import { StatusBadge } from "../../components/StatusBadge";
 
 interface Props {
@@ -39,9 +40,12 @@ export const DashboardPage: React.FC<Props> = ({ project, onRefreshProject, onCr
         setAuditLogs([]);
         setPageError(error instanceof Error ? error.message : "Could not load project history.");
       });
-    api.listMessages(project.id).then(setMessages).catch(() => setMessages([]));
+    api.listMessages(project.id).then(items=>{if(!cancelled)setMessages(items)}).catch(() => {if(!cancelled)setMessages([])});
     return () => { cancelled = true; };
   }, [project?.id, project?.updated_at]);
+
+  const end=React.useRef<HTMLDivElement>(null);
+  useEffect(()=>{if(end.current)end.current.scrollTop=end.current.scrollHeight},[messages.length]);
 
   const sendMessage = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -96,7 +100,9 @@ export const DashboardPage: React.FC<Props> = ({ project, onRefreshProject, onCr
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-sky-700">Project overview</div>
+          <nav className="flex flex-wrap gap-2 text-xs text-sky-700" aria-label="Engineering stages">
+            {[["Define","/requirements"],["Design","/architectures"],["Simulate","/electrical-analysis"],["Optimize","/optimization"],["Challenge","/challenge"],["Verify","/proofcheck"],["Export","/reports"]].map(([label,path])=><button key={path} onClick={()=>navigate(path)} className="rounded border border-sky-200 bg-sky-50 px-2 py-1">{label}</button>)}
+          </nav>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">{project.name}</h1>
           <p className="text-xs text-slate-400 mt-1 max-w-3xl">{project.description || "Industrial three-phase electrical distribution project."}</p>
         </div>
@@ -123,9 +129,9 @@ export const DashboardPage: React.FC<Props> = ({ project, onRefreshProject, onCr
       <div className={`grid gap-3 ${contextOpen ? "xl:grid-cols-[minmax(0,1fr)_280px]" : "grid-cols-1"}`}>
         <section className="rounded border border-slate-800 bg-slate-900/60 p-4">
           <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold">Engineering conversation</h2><span className="text-[11px] text-slate-500">Persistent project context</span></div>
-          <div className="max-h-64 space-y-2 overflow-y-auto">
+          <div ref={end} className="max-h-[55vh] space-y-2 overflow-y-auto">
             {messages.length === 0 && <p className="text-xs text-slate-500">Describe a design change or engineering question to record it against this project.</p>}
-            {messages.slice(-12).map((item) => <div key={item.id} className={`rounded px-3 py-2 text-xs ${item.role === "user" ? "ml-8 bg-sky-950/60 text-sky-100" : "mr-8 bg-slate-950/70 text-slate-300"}`}><span className="mr-2 text-[10px] uppercase text-slate-500">{item.role}</span>{item.content}</div>)}
+            {messages.map((item) => item.review?<ChangeReview key={item.id} project={project} message={item} refresh={onRefreshProject}/>:<div key={item.id} className={`rounded px-3 py-2 text-xs ${item.role === "user" ? "ml-8 bg-sky-950/60 text-sky-100" : "mr-8 bg-slate-950/70 text-slate-300"}`}><span className="mr-2 text-[10px] uppercase text-slate-500">{item.role}</span>{item.content}</div>)}
           </div>
           <form onSubmit={sendMessage} className="mt-3 flex gap-2">
             <input value={message} onChange={(event) => setMessage(event.target.value)} placeholder={workspaceMode === "simple" ? "What should we improve in this design?" : "Record a parameter change or request a simulation study..."} className="min-w-0 flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-xs" />
@@ -133,7 +139,7 @@ export const DashboardPage: React.FC<Props> = ({ project, onRefreshProject, onCr
           </form>
           {workspaceMode === "simple" && (
             <div className="mt-3 flex flex-wrap gap-2">
-              {["Generate safer architectures", "Check voltage and loading", "Explain the last result"].map((prompt) => (
+              {["Check voltage and loading", "Increase industrial load by 20%", "Change transformer T1 to 3.15 MVA"].map((prompt) => (
                 <button key={prompt} type="button" onClick={() => setMessage(prompt)} className="rounded-full border border-slate-700 px-3 py-1.5 text-[10px] text-slate-400 hover:border-sky-700 hover:text-sky-300">{prompt}</button>
               ))}
             </div>
@@ -266,9 +272,9 @@ export const DashboardPage: React.FC<Props> = ({ project, onRefreshProject, onCr
               <button onClick={() => navigate("/repair")} className="underline font-medium">Open Design Repair</button>
             </div>
           )}
-          {vs.FAIL === 0 && vs.PASS > 0 && vs.UNKNOWN === 0 && (
+          {vs.FAIL === 0 && vs.PASS > 0 && vs.UNKNOWN === 0 && !vs.PENDING && (
             <div className="p-2.5 rounded border border-emerald-900/70 bg-emerald-950/30 text-xs text-emerald-200 flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" /> All applicable verification constraints satisfied for active model version.
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Applicable ProofCheck rules satisfied. Review challenge samples separately.
             </div>
           )}
           {aiSummary && (

@@ -8,6 +8,7 @@ import { AnalysisResultView } from "../operations/AnalysisResultView";
 
 export const ArchitecturesPage: React.FC<{ project: Project | null; onUpdated: () => void }> = ({ project, onUpdated }) => {
   const navigate = useNavigate();
+  const [choices,setChoices]=useState<string[]>([]);
   const [candidates, setCandidates] = useState<ArchitectureCandidate[]>([]);
   const [loading, setLoading] = useState(false);
   const [simResults, setSimResults] = useState<Record<string, any>>({});
@@ -38,7 +39,7 @@ export const ArchitecturesPage: React.FC<{ project: Project | null; onUpdated: (
     setLoading(true);
     setError(null);
     try {
-      const res = await api.generateArchitectures(project.id);
+      const res = await api.generateArchitectures(project.id,choices.length?choices:undefined);
       setCandidates(res);
       onUpdated();
     } catch (err) {
@@ -97,6 +98,16 @@ export const ArchitecturesPage: React.FC<{ project: Project | null; onUpdated: (
 
       {error && <div className="p-3 rounded border border-red-800 bg-red-950/60 text-xs text-red-200">{error}</div>}
 
+      <fieldset className="rounded-xl border border-slate-300 p-4 text-xs">
+        <legend className="font-semibold">Designs to generate · {choices.length || "Automatic"}</legend>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+          {["radial","single_bus","dual_transformer","triple_parallel","main_tie_main","split_bus","double_bus","generator_backed","grid_plus_pv","wind_farm","battery_supported","hybrid_microgrid"].map(k=>
+            <label key={k} className="flex items-center gap-2 capitalize">
+              <input type="checkbox" checked={choices.includes(k)} onChange={e=>setChoices(e.target.checked?[...choices,k]:choices.filter(x=>x!==k))}/>
+              {k.replace(/_/g," ")}</label>)}
+        </div>
+        <p className="mt-3 text-slate-500">Split bus uses a normally open tie. Hybrid microgrid combines grid, PV, wind and storage. Edit ratings in Requirements before generating.</p>
+      </fieldset>
       {candidates.length === 0 && !error && (
         <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center">
           <h2 className="text-base font-semibold">No candidates yet</h2>
@@ -125,9 +136,15 @@ export const ArchitecturesPage: React.FC<{ project: Project | null; onUpdated: (
                   <div>Buses: {c.network.buses.length}</div>
                   <div>Feeders: {c.network.cables.length + c.network.lines.length}</div>
                   <div>Generators: {c.network.generators.length + c.network.static_generators.length}</div>
-                  <div>Battery storage: {c.network.battery_storages.length}</div>
+                  <div>Storage units: {c.network.battery_storages.length}</div>
                 </div>
 
+                <div className="space-y-1 text-xs text-slate-600">
+                  {c.network.transformers.slice(0,1).map(t=><p key={t.id}>{c.network.transformers.length} × {t.sn_mva} MVA · {t.vector_group} · Z {t.vk_percent}%</p>)}
+                  {c.network.static_generators.map(g=><p key={g.id}>{g.name} {g.panel_count && `· ${g.panel_count} × ${g.panel_watts} W`}</p>)}
+                  {c.network.battery_storages.map(b=><p key={b.id}>{b.name} · {b.soc_percent}% charged</p>)}
+                  {c.limitations?.filter(l=>l.includes("sizing target")).map(l=><p className="text-amber-700" key={l}>{l}</p>)}
+                </div>
                 {c.rejection_reason && (
                   <div className="text-[11px] text-red-300 bg-red-950/40 border border-red-900/60 p-2 rounded">
                     {c.rejection_reason}

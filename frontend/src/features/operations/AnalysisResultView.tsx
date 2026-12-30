@@ -6,6 +6,8 @@ import { EngineeringChart } from "../../components/EngineeringChart";
 type AnalysisMode = "electrical-analysis" | "short-circuit" | "protection" | "contingency" | "optimization" | "proofcheck" | "repair" | "scenarios" | "settings";
 
 interface Props {
+  onDecision?:(id:string,accept:boolean)=>void;
+  busy?:boolean;
   mode: AnalysisMode;
   result: any;
 }
@@ -90,6 +92,18 @@ const BulletList: React.FC<{ title: string; items?: string[] }> = ({ title, item
     </section>
   ) : null;
 
+function comparison(title:string,unit:string,rows:any[],fields:[string,string,number?][]){
+  if(!rows?.length)return null;
+  const series=fields.map(([name,key,scale=1],index)=>({
+    name,color:["#0369a1","#d97706","#047857"][index],
+    values:rows.map(r=>Number.isFinite(r[key])?r[key]*scale:null),
+  }));
+  if(!series.some(s=>s.values.some(v=>v!=null)))return null;
+  return <ChartPanel title={title}><EngineeringChart kind="grouped-bar"
+    labels={rows.map(r=>r.transformer_id||r.branch_id||r.breaker_id||r.primary_relay_id||r.bus_id||r.scenario_name||r.name)}
+    series={series} yAxisLabel={unit}/></ChartPanel>;
+}
+
 const ElectricalResult: React.FC<{ result: any }> = ({ result }) => {
   const loadFlow = result.load_flow || {};
   const balance = loadFlow.power_balance || {};
@@ -111,30 +125,41 @@ const ElectricalResult: React.FC<{ result: any }> = ({ result }) => {
       {loadFlow.error_message && <div className="rounded border border-red-200 bg-red-50 p-3 text-xs text-red-800">{loadFlow.error_message}</div>}
       {voltages.length > 0 && (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <ChartPanel title="Voltage profile" description="Per-unit voltage at each modeled bus; the shaded band is the standard 0.95-1.05 pu operating range.">
+          <ChartPanel title="Voltage profile" description="Per-unit voltage at each modeled bus; the orange and red traces show each bus’s configured limits.">
             <EngineeringChart
               kind="line"
               labels={voltages.map((bus: any) => bus.name || bus.bus_id)}
-              series={[{ name: "Bus voltage", color: "#0284c7", values: voltages.map((bus: any) => bus.vm_pu) }]}
+              series={[{ name: "Bus voltage", color: "#0284c7", values: voltages.map((bus: any) => bus.vm_pu) },
+                {name:"Minimum",color:"#dc2626",values:voltages.map((b:any)=>b.v_min_pu)},
+                {name:"Maximum",color:"#ea580c",values:voltages.map((b:any)=>b.v_max_pu)}]}
               yAxisLabel="Voltage (pu)"
               yMin={0.9}
               yMax={1.1}
-              targetBand={{ min: 0.95, max: 1.05 }}
             />
           </ChartPanel>
           {loadingRows.length > 0 && (
-            <ChartPanel title="Equipment loading" description="Continuous loading as a percentage of the equipment's modeled rating. Red bars exceed the rating.">
+            <ChartPanel title="Equipment loading" description="Compare the actual percentage against each configured loading limit.">
               <EngineeringChart
-                kind="bar"
+                kind="grouped-bar"
                 labels={loadingRows.map((item: any) => item.name || item.transformer_id || item.branch_id)}
-                series={[{ name: "Loading", color: "#0ea5e9", values: loadingRows.map((item: any) => item.loading_percent) }]}
+                series={[{ name: "Loading", color: "#0ea5e9", values: loadingRows.map((item: any) => item.loading_percent) },
+                  {name:"Limit",color:"#dc2626",values:loadingRows.map((r:any)=>r.max_allowed_loading_percent)}]}
                 yAxisLabel="Loading (%)"
-                targetBand={{ min: 100, max: 140, color: "#dc2626" }}
+
               />
             </ChartPanel>
           )}
         </div>
       )}
+      <div className="grid gap-4 xl:grid-cols-2">
+        {comparison("Transformer utilization","kVA",transformers,[["Operating","s_actual_mva",1000],["Rated","sn_mva",1000]])}
+        {comparison("Feeder current and thermal rating","A",branches,[["Current","i_ka",1000],["Ampacity","max_i_ka",1000]])}
+        {comparison("Transformer winding current","A",transformers,[["HV winding","i_hv_a"],["LV winding","i_lv_a"]])}
+        {comparison("Active losses by component","kW",loadingRows,[["Loss","pl_mw",1000]])}
+        {comparison("Feeder voltage difference","% of nominal",branches,[["Magnitude","voltage_drop_percent"]])}
+        {comparison("Bus phase angles","Degrees",voltages,[["Angle","va_degree"]])}
+        {comparison("Transformer reactive exchange","kvar",transformers,[["HV side","q_hv_mvar",1000],["LV side","q_lv_mvar",1000]])}
+      </div>
       <DataTable
         title="Bus voltage profile"
         rows={voltages}
@@ -195,6 +220,10 @@ const ShortCircuitResult: React.FC<{ result: any }> = ({ result }) => {
           />
         </ChartPanel>
       )}
+      <div className="grid gap-4 xl:grid-cols-2">
+        {comparison("Breaker duty and capacity","kA",result.breaker_checks,[["Duty","bus_ikss_max_ka"],["Capacity","breaking_capacity_ka"]])}
+        {comparison("Fault current envelope","kA",faults,[["Minimum","ikss_min_ka"],["Maximum","ikss_max_ka"],["Peak","ip_max_ka"]])}
+      </div>
       <DataTable title="Bus fault levels" rows={faults} columns={[
         { key: "name", label: "Bus" },
         { key: "vn_kv", label: "Voltage", render: (value) => `${number(value)} kV` },
@@ -235,6 +264,16 @@ const ProtectionResult: React.FC<{ result: any }> = ({ result }) => (
         />
       </ChartPanel>
     )}
+    {comparison("Coordination interval","s",result.relay_pairs,[["Actual","cti_actual_s"],["Required","cti_required_s"]])}
+    <div className="grid gap-4 xl:grid-cols-2">
+      {result.relay_pairs?.filter((p:any)=>p.trip_curve?.length).map((p:any)=>
+        <ChartPanel key={p.primary_relay_id} title={p.primary_relay_id+" / "+p.backup_relay_id}
+          description={"Inverse-time response against fault current (kA) at "+p.fault_bus_id+". Blank points are below pickup. Instantaneous trips excluded."}>
+          <EngineeringChart kind="line" labels={p.trip_curve.map((v:any)=>String(v.ka))}
+            series={[{name:"Primary",color:"#0369a1",values:p.trip_curve.map((v:any)=>v.primary)},
+                     {name:"Backup",color:"#ea580c",values:p.trip_curve.map((v:any)=>v.backup)}]} yAxisLabel="Time (s)"/>
+        </ChartPanel>)}
+    </div>
     <DataTable title="Relay selectivity checks" rows={result.relay_pairs} columns={[
       { key: "primary_relay_id", label: "Primary relay" },
       { key: "backup_relay_id", label: "Backup relay" },
@@ -254,6 +293,7 @@ const ContingencyResult: React.FC<{ result: any }> = ({ result }) => (
       <Metric label="Outages passed" value={result.passed_events || 0} />
       <Metric label="Outages failed" value={result.failed_events || 0} />
     </div>
+    {comparison("Outage impact","Count",result.events?.map((r:any)=>({...r, lost:r.disconnected_loads?.length, overload:r.overloaded_elements?.length,voltage:r.voltage_violations?.length})),[["Lost loads","lost"],["Overloads","overload"],["Voltage issues","voltage"]])}
     <DataTable title="Single-element outage results" rows={result.events} columns={[
       { key: "scenario_name", label: "Outage scenario" },
       { key: "outage_element_type", label: "Equipment type", render: (value) => humanize(value || "") },
@@ -340,7 +380,7 @@ const OptimizationResult: React.FC<{ result: any }> = ({ result }) => (
   </div>
 );
 
-const RepairResult: React.FC<{ result: any }> = ({ result }) => (
+const RepairResult: React.FC<Pick<Props,"result"|"busy"|"onDecision">> = ({ result,busy,onDecision }) => (
   <div className="space-y-3">
     {result.notes && <p className="rounded border border-slate-200 bg-white p-3 text-xs text-slate-600">{result.notes}</p>}
     {result.proposals?.length ? result.proposals.map((proposal: any) => (
@@ -357,6 +397,12 @@ const RepairResult: React.FC<{ result: any }> = ({ result }) => (
           <span>Component: {proposal.target_component_id}</span>
           <span>Cost change: ${number(proposal.cost_delta_usd, 0)}</span>
         </div>
+        {proposal.status==="proposed"&&onDecision&&<div className="mt-3 flex flex-wrap gap-2 text-xs">
+           <button className="rounded bg-sky-700 px-3 py-2 text-white disabled:opacity-50" disabled={busy} onClick={()=>onDecision(proposal.id,true)}>Accept & reverify</button>
+           <button className="rounded border px-3 py-2 text-slate-700" disabled={busy} onClick={()=>onDecision(proposal.id,false)}>Reject</button>
+         </div>}
+        {proposal.status==="rejected"&&<p className="text-xs text-slate-600">Rejected</p>}
+        {proposal.repaired_proofcheck&&<details className="mt-3 text-xs text-slate-700"><summary>Proposed verification evidence</summary><ProofCheckResult result={proposal.repaired_proofcheck}/></details>}
       </article>
     )) : <p className="rounded border border-slate-200 bg-white p-4 text-xs text-slate-500">No repair proposals were generated.</p>}
   </div>
@@ -366,7 +412,7 @@ const ScenarioResult: React.FC<{ result: any[] }> = ({ result }) => (
   <div className="space-y-4">
     {result.length > 0 && (
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <ChartPanel title="Scenario minimum voltage" description="Each scenario's lowest bus voltage; values below 0.95 pu need review.">
+        <ChartPanel title="Scenario minimum voltage" description="Lowest bus voltage when a solved profile is available. The shaded band is a 0.95–1.05 pu reference.">
           <EngineeringChart
             kind="bar"
             labels={result.map((scenario) => scenario.scenario_name)}
@@ -388,6 +434,10 @@ const ScenarioResult: React.FC<{ result: any[] }> = ({ result }) => (
         </ChartPanel>
       </div>
     )}
+    <div className="grid gap-4 xl:grid-cols-2">
+      {comparison("Scenario cable loading","%",result,[["Peak loading","max_cable_loading_pct"]])}
+      {comparison("Scenario network losses","kW",result,[["Losses","total_losses_kw"]])}
+    </div>
     <DataTable title="Operating scenarios" rows={result} columns={[
       { key: "scenario_name", label: "Scenario" },
       { key: "description", label: "Study condition" },
@@ -419,7 +469,7 @@ const SummaryResult: React.FC<{ result: any }> = ({ result }) => {
   );
 };
 
-export const AnalysisResultView: React.FC<Props> = ({ mode, result }) => {
+export const AnalysisResultView: React.FC<Props> = ({ mode, result, onDecision,busy }) => {
   if (!result) return null;
   if (mode === "electrical-analysis") return <ElectricalResult result={result} />;
   if (mode === "short-circuit") return <ShortCircuitResult result={result} />;
@@ -427,7 +477,7 @@ export const AnalysisResultView: React.FC<Props> = ({ mode, result }) => {
   if (mode === "contingency") return <ContingencyResult result={result} />;
   if (mode === "proofcheck") return <ProofCheckResult result={result} />;
   if (mode === "optimization") return <OptimizationResult result={result} />;
-  if (mode === "repair") return <RepairResult result={result} />;
+  if (mode === "repair") return <RepairResult result={result} onDecision={onDecision} busy={busy}/>;
   if (mode === "scenarios") return <ScenarioResult result={Array.isArray(result) ? result : []} />;
   return <SummaryResult result={result} />;
 };

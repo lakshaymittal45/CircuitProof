@@ -57,7 +57,7 @@ const NAV_SECTIONS = [
     label: "Design",
     items: [
       { to: "/architectures", label: "Architectures", icon: Layers },
-      { to: "/diagram", label: "Single-line diagram", icon: Network },
+      { to: "/diagram", label: "Single-line & 3D", icon: Network },
     ],
   },
   {
@@ -67,6 +67,7 @@ const NAV_SECTIONS = [
       { to: "/short-circuit", label: "Short-circuit", icon: Zap },
       { to: "/protection", label: "Protection", icon: ShieldAlert },
       { to: "/optimization", label: "Optimization", icon: Cpu },
+      { to: "/challenge", label: "Engineering Adversary", icon: ShieldAlert },
       { to: "/scenarios", label: "Scenarios", icon: Play },
     ],
   },

@@ -1,25 +1,19 @@
-"""IEEE Distribution Benchmark & CPIDB Industrial Benchmark Loader.
-
-Converts standard distribution test systems into canonical CircuitProof
-ElectricalNetwork models for reproducible simulation & cross-solver validation.
-"""
+"""Imported feeder and synthetic test circuits. Legacy case IDs are retained."""
 
 from __future__ import annotations
 
 import math
-from typing import Dict, List
+from typing import List
 import pandapower.networks as pn
 from pydantic import BaseModel
 
 from app.engineering.canonical_model.model import (
     Bus,
-    Cable,
     DisplayMetadata,
     ElectricalNetwork,
     GridSource,
     Line,
     Load,
-    ShuntCapacitor,
 )
 
 
@@ -29,51 +23,29 @@ class BenchmarkMeta(BaseModel):
     bus_count: int
     description: str
     modeling_note: str
+    provenance: str
 
 
 BENCHMARK_CATALOG: List[BenchmarkMeta] = [
     BenchmarkMeta(
         case_id="ieee_33",
-        name="IEEE 33-Bus Radial Distribution System (Baran & Wu)",
+        name="Baran and Wu 33-bus radial feeder",
+        provenance="pandapower.networks.case33bw",
         bus_count=33,
         description="12.66 kV radial distribution feeder, 3.715 MW / 2.300 MVAr total demand.",
-        modeling_note="Exact positive-sequence radial data imported from pandapower.networks.case33bw().",
+        modeling_note="In-service radial lines and loads imported from pandapower.networks.case33bw().",
     ),
-    BenchmarkMeta(
-        case_id="ieee_69",
-        name="IEEE 69-Bus Radial Distribution System (Baran & Wu)",
-        bus_count=69,
-        description="12.66 kV 69-bus radial feeder, 3.80 MW / 2.69 MVAr total demand.",
-        modeling_note="Standard published Baran & Wu 69-bus positive-sequence radial parameters.",
-    ),
-    BenchmarkMeta(
-        case_id="ieee_13",
-        name="IEEE 13-Node Test Feeder (Positive-Sequence Equivalent)",
-        bus_count=13,
-        description="4.16 kV compact heavy-loaded distribution feeder.",
-        modeling_note="Balanced 3-phase positive-sequence equivalent of IEEE 13-node feeder for pandapower/OpenDSS parity.",
-    ),
-    BenchmarkMeta(
-        case_id="ieee_34",
-        name="IEEE 34-Node Test Feeder (Positive-Sequence Equivalent)",
-        bus_count=34,
-        description="24.9 kV long rural distribution feeder.",
-        modeling_note="Balanced 3-phase positive-sequence equivalent representation.",
-    ),
-    BenchmarkMeta(
-        case_id="ieee_37",
-        name="IEEE 37-Node Test Feeder (Positive-Sequence Equivalent)",
-        bus_count=37,
-        description="4.8 kV underground radial distribution feeder.",
-        modeling_note="Balanced 3-phase positive-sequence equivalent representation.",
-    ),
-    BenchmarkMeta(
-        case_id="ieee_123",
-        name="IEEE 123-Node Test Feeder (Positive-Sequence Equivalent)",
-        bus_count=123,
-        description="4.16 kV large multi-lateral distribution network.",
-        modeling_note="Balanced 3-phase positive-sequence equivalent representation.",
-    ),
+    *[
+        BenchmarkMeta(
+            case_id=f"ieee_{n}",
+            name=f"Synthetic {n}-bus radial feeder",
+            provenance="synthetic",
+            bus_count=n,
+            description=f"{kv:g} kV balanced test circuit with uniform loads.",
+            modeling_note="Generated radial segments with Q = 0.55 P. No IEEE feeder data.",
+        )
+        for n, kv in [(69, 12.66), (13, 4.16), (34, 24.9), (37, 4.8), (123, 4.16)]
+    ],
 ]
 
 
@@ -143,19 +115,19 @@ def _from_pandapower_case33bw() -> ElectricalNetwork:
 
     return ElectricalNetwork(
         network_id="IEEE_33_BUS",
-        name="IEEE 33-Bus Radial Distribution System",
-        frequency_hz=50.0,
+        name="Baran and Wu 33-bus radial feeder",
+        frequency_hz=float(pp_net.f_hz),
         architecture_type="ieee_benchmark",
         buses=buses,
         grid_sources=grid_sources,
         lines=lines,
         loads=loads,
-        assumptions=["Imported directly from pandapower.networks.case33bw()."],
+        assumptions=["Active branches and demands from pandapower.networks.case33bw(). Assumed fault level 500 MVA and R/X 0.1. Use for load flow only."],
     )
 
 
-def _build_synthetic_radial_ieee(case_id: str, n_buses: int, base_kv: float, total_p_mw: float, r_per_seg: float, x_per_seg: float) -> ElectricalNetwork:
-    """Build balanced positive-sequence equivalent radial IEEE benchmark topology."""
+def _build_synthetic_radial(case_id: str, n_buses: int, base_kv: float, total_p_mw: float, r_per_seg: float, x_per_seg: float) -> ElectricalNetwork:
+    """Build balanced positive-sequence synthetic radial topology."""
     buses = [
         Bus(
             id=f"B_{i}",
@@ -201,14 +173,14 @@ def _build_synthetic_radial_ieee(case_id: str, n_buses: int, base_kv: float, tot
 
     return ElectricalNetwork(
         network_id=case_id.upper(),
-        name=f"{case_id.upper()} Positive-Sequence Benchmark",
+        name=f"Synthetic {n_buses}-bus radial feeder",
         frequency_hz=60.0,
-        architecture_type="ieee_benchmark",
+        architecture_type="synthetic_benchmark",
         buses=buses,
         grid_sources=gs,
         lines=lines,
         loads=loads,
-        assumptions=[f"Balanced 3-phase positive-sequence equivalent model for {case_id.upper()} cross-solver parity testing."],
+        assumptions=["Generated radial circuit for solver comparisons. No IEEE feeder data."],
     )
 
 
@@ -217,13 +189,13 @@ def load_ieee_benchmark(case_id: str) -> ElectricalNetwork:
     if cid == "ieee_33":
         return _from_pandapower_case33bw()
     if cid == "ieee_69":
-        return _build_synthetic_radial_ieee("ieee_69", 69, 12.66, 3.80, 0.35, 0.25)
+        return _build_synthetic_radial("ieee_69", 69, 12.66, 3.80, 0.35, 0.25)
     if cid == "ieee_13":
-        return _build_synthetic_radial_ieee("ieee_13", 13, 4.16, 3.20, 0.28, 0.32)
+        return _build_synthetic_radial("ieee_13", 13, 4.16, 3.20, 0.28, 0.32)
     if cid == "ieee_34":
-        return _build_synthetic_radial_ieee("ieee_34", 34, 24.9, 1.77, 0.65, 0.45)
+        return _build_synthetic_radial("ieee_34", 34, 24.9, 1.77, 0.65, 0.45)
     if cid == "ieee_37":
-        return _build_synthetic_radial_ieee("ieee_37", 37, 4.80, 2.46, 0.32, 0.24)
+        return _build_synthetic_radial("ieee_37", 37, 4.80, 2.46, 0.32, 0.24)
     if cid == "ieee_123":
-        return _build_synthetic_radial_ieee("ieee_123", 123, 4.16, 3.49, 0.22, 0.24)
-    raise ValueError(f"Unknown IEEE benchmark case '{case_id}'.")
+        return _build_synthetic_radial("ieee_123", 123, 4.16, 3.49, 0.22, 0.24)
+    raise ValueError(f"Unknown benchmark case '{case_id}'.")

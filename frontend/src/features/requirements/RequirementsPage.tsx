@@ -4,6 +4,22 @@ import { AlertTriangle, Check, Sparkles } from "lucide-react";
 import { api } from "../../services/api";
 import type { EngineeringSpecification, Project } from "../../types/circuitproof";
 
+const resourceDefaults = {
+  transformer_kva: "", transformer_group: "Dyn11", transformer_impedance_percent: "6",
+  solar_pv_kw: "", panel_watts: "550", wind_kw: "", storage_kind: "lithium_ion",
+  bess_power_kw: "", bess_energy_kwh: "", initial_soc: "80", head_m: "100",
+};
+const numberFields = [
+  ["transformer_impedance_percent", "Impedance (%)", 2, 19.99],
+  ["solar_pv_kw", "PV array (kWp)", 0.1, 100000],
+  ["panel_watts", "Panel (W)", 100, 1000],
+  ["wind_kw", "Wind turbine (kW)", 0.1, 100000],
+  ["bess_power_kw", "Storage power (kW)", 0.1, 100000],
+  ["bess_energy_kwh", "Storage energy (kWh)", 0.1, 1000000],
+  ["initial_soc", "Initial charge (%)", 0, 100],
+  ["head_m", "Hydraulic head (m)", 1, 2000],
+] as const;
+
 export const RequirementsPage: React.FC<{ project: Project | null; onSaved: () => void }> = ({ project, onSaved }) => {
   const navigate = useNavigate();
   const [nlPrompt, setNlPrompt] = useState(
@@ -16,6 +32,7 @@ export const RequirementsPage: React.FC<{ project: Project | null; onSaved: () =
   const [lvUnit, setLvUnit] = useState("V");
   const [pf, setPf] = useState(0.85);
   const [critPct, setCritPct] = useState(40);
+  const [resources, setResources] = useState(resourceDefaults);
   const [txCount, setTxCount] = useState(2);
   const [scMva, setScMva] = useState(250);
   const [backupGen, setBackupGen] = useState(true);
@@ -35,11 +52,24 @@ export const RequirementsPage: React.FC<{ project: Project | null; onSaved: () =
     let cancelled = false;
     setError(null);
     if (!project) return () => { cancelled = true; };
+    setResources(resourceDefaults);
     api.getRequirements(project.id).then((res) => {
       if (cancelled) return;
       if (res?.specification) {
         const s: EngineeringSpecification = res.specification;
         setCompiled(s);
+        setTxCount(s.transformers.transformer_count ?? 1);
+        setScMva(s.sources.utility_sc_mva ?? 250);
+        setResources({
+          transformer_kva: String(s.transformers.selected_kva ?? ""),
+          transformer_impedance_percent: String(s.transformers.impedance_percent ?? 6),
+          transformer_group: s.transformers.vector_group ?? "Dyn11",
+          solar_pv_kw: String(s.sources.solar_pv_kw || ""), wind_kw: String(s.sources.wind_kw || ""),
+          panel_watts: String(s.sources.panel_watts ?? 550),
+          bess_power_kw: String(s.sources.bess_power_kw || ""), bess_energy_kwh: String(s.sources.bess_energy_kwh || ""),
+          storage_kind: s.sources.storage_kind ?? "lithium_ion", initial_soc: String(s.sources.initial_soc ?? 80),
+          head_m: String(s.sources.head_m ?? 100),
+        });
         setDemandVal(s.max_demand_kw / 1000.0);
         setDemandUnit("MW");
         if (s.mv_voltage_kv) setMvKv(s.mv_voltage_kv);
@@ -93,6 +123,8 @@ export const RequirementsPage: React.FC<{ project: Project | null; onSaved: () =
           lv_voltage: { value: lvVal, unit: lvUnit },
           load_power_factor: pf,
           critical_load_percent: critPct,
+          ...Object.fromEntries(Object.entries(resources).filter(([,v])=>v!=="").map(([key,v])=>
+            [key, ["storage_kind","transformer_group"].includes(key) ? v : Number(v)])),
           transformer_count: txCount,
           utility_sc_mva: scMva,
           backup_generator_required: backupGen,
@@ -225,6 +257,26 @@ export const RequirementsPage: React.FC<{ project: Project | null; onSaved: () =
             </label>
           </div>
 
+          <fieldset className="space-y-2 border-t border-slate-300 pt-3 text-xs">
+            <legend className="font-semibold">Transformer, renewables and storage</legend>
+            <p className="text-slate-500">Blank ratings use automatic sizing. Choose the corresponding design in Architecture candidates. Hybrid microgrid includes solar, wind and storage.</p>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+              <label>Preferred transformer count
+                <select value={txCount} onChange={e=>setTxCount(Number(e.target.value))} className="mt-1 block w-full rounded border bg-slate-950 p-2">
+                  <option value="1">One</option><option value="2">Two</option>
+                </select>
+              </label>
+              {(["transformer_kva","transformer_group","storage_kind"] as const).map((key,i)=>
+                <label key={key}>{["Unit rating (kVA)","Vector group","Storage type"][i]}
+                  <select className="mt-1 block w-full rounded border bg-slate-950 p-2" value={resources[key]} onChange={e=>setResources({...resources,[key]:e.target.value})}>
+                    {[["","500","1000","1250","1600","2000","2500","3150"],["Dyn11","Dyn1","Yyn0"],["lithium_ion","flow_battery","pumped_hydro","flywheel"]][i].map(v=>
+                      <option key={v} value={v}>{v.replace(/_/g," ")||"Automatic"}</option>)}
+                  </select>
+                </label>)}
+              {numberFields.map(([key,label,min,max])=>key==="head_m"&&resources.storage_kind!=="pumped_hydro"?null:
+                <label key={key}>{label}<input type="number" className="mt-1 block w-full rounded border bg-slate-950 p-2" min={min} max={max} step={key==="panel_watts"?1:0.01} placeholder="Auto" value={resources[key]} onChange={e=>setResources({...resources,[key]:e.target.value})}/></label>)}
+            </div>
+          </fieldset>
           <button type="submit" disabled={loading} className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-medium">
             Validate & Save Structured Requirements
           </button>

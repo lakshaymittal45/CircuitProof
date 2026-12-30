@@ -1,6 +1,23 @@
 # CIRCUITPROOF — PROJECT STATUS & DEVELOPMENT LOG
 
-**Last Updated**: 2026-12-20
+**Last Updated**: 2026-12-30
+
+## Reviewed design changes and repeatable AC challenges
+
+The [technical report](documentation/TECHNICAL_REPORT.md) and [implementation matrix](documentation/IMPLEMENTATION_MATRIX.md) describe the current milestone. Earlier entries below are historical. The [worked example](documentation/ENGINEERING_ADVERSARY.md) links two offline-replayable exports, a diagram workflow and measured limitations.
+
+- Added bounded demand and source-voltage studies with progress, heatmap, numeric counterexamples, replay and up to two independently recalculated overload trials per sample. An approved sample change creates a new model version, runs nominal ProofCheck and repeats the same study. This is a limited local search with explicit approval.
+- Linked chat, diagram previews, repair decisions, restoration, evidence invalidation and hourly results to project versions. Updated loading checks in optimization and verification. Corrected the five synthetic feeder descriptions.
+- Main backend files include `api/routes.py`, `engineering/adversary.py`, `design_changes.py`, `replay_study.py`, `benchmarks_loader.py`, load flow, protection, verification, optimization and dependency modules, `services/challenge_service.py`, `test_api_integration.py` and `test_design_changes.py`. Ruff cleanup also touched main, canonical model, contingency, requirements, reporting and repair files.
+- Frontend work covers App, Layout, DashboardPage, EngineeringOperationsPage, AnalysisResultView, ChallengePage, ChangeReview, the API client, study and project types and ChangeReview tests. Documentation includes the supplied specification, audit, API and storage reference, research notes, engineering method, examples, architecture and current report.
+- Final checks passed with 44 pytest tests, 18 Vitest tests, Ruff, TypeScript, production build, the isolated browser workflow and both offline replays. The browser used a test identity. Native OpenDSS emitted a Windows diagnostic. Vite reported large chunks. No live cloud tests or deployment were performed.
+- Still open are reliable background job recovery, independent case coverage, licensed integrations, full dynamic studies and confirmation of Firebase key rotation. The next implementation target is engineer-confirmed drawing connectivity. The six-month product is incomplete.
+
+## Diagram and calculation review
+
+- The selected candidate now has linked SVG and 3D views. Browser checks covered transformer selection, linked scrolling, both SVG downloads, CSV export and WebGL rendering on the [industrial fixture](documentation/examples/README.md).
+- Series breaker positions are represented in the pandapower adapter and topology validator. Outage submodels discard devices attached to removed equipment.
+- The views use automatic routing. Site geometry and manual placement are outside the current drawing model.
 
 ## Electrical Diagram Symbols and Authenticated Report Downloads
 - Replaced card-only equipment markers in the single-line diagram with inline SVG symbols for AC sources, busbars, transformers, lines/cables, loads, generators, inverters, batteries, capacitors, switches, and circuit breakers. Existing equipment labels and diagram interactions remain.
@@ -8,7 +25,7 @@
 - Added regression coverage for breaker metadata and authenticated report downloads, including rejection of an external download host.
 - Frontend tests: **14 passed**. TypeScript production build passed; Vite reports the existing large-chunk warning.
 - Browser visual validation could not run because the Playwright Chromium executable is not installed. No real report download was performed in this check.
-- **Next exact task:** visually verify diagram symbol legibility in a browser once Chromium is available. Firebase Hosting deployment remains deferred.
+- The later diagram review covers visual validation. Firebase Hosting deployment remains deferred.
 
 ## Firebase Hosting Preparation (2026-12-20)
 - Confirmed frontend is React + TypeScript + Vite in `frontend/`; production command is `npm run build`, output is `frontend/dist`.
@@ -53,7 +70,7 @@
 | ProofCheck, repair, DAG invalidation | Completed | Numerical rules, Z3/topology checks, evidence records, invalidation and repair workflow exist. |
 | What-if/counterfactual and stress testing | Partially completed | Deterministic operating-scenario module exists; dedicated chat-driven what-if UI/API and full uncertainty scenarios remain. |
 | File/PDF/image/DXF upload | Partially completed | Upload, size/type validation and storage exist; PDF/drawing reconstruction and user-confirmed parameter extraction remain. |
-| Editable single-line diagram | Completed | XYFlow rendering/edit support with SVG electrical-equipment symbols; save and reconstruction hardening remain. |
+| Network drawings | Implemented | Automatic SVG single-line and block views, equipment CSV and interactive 3D topology. |
 | PDF/JSON/CSV exports | Completed | Report exporter and download routes are implemented. |
 | DOCX/XLSX/MATLAB/OpenDSS/HYPERSIM/Simulink exports | Missing | Export adapters and schemas must be added; proprietary HYPERSIM/Simulink outputs require documented licensing/runtime limitations. |
 | ChatGPT-style three-panel workspace | In progress | Conversational center and navigation exist; next milestone adds dedicated project sidebar and collapsible engineering context panel with Simple/Advanced modes. |

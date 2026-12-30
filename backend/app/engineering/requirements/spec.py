@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any, Dict, List, Literal, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel, Field, model_validator
 
 from app.engineering.requirements.unit_normalizer import (
@@ -28,7 +28,15 @@ class LoadGroupSpec(BaseModel):
     feeder_length_m: Optional[float] = Field(default=None, gt=0)
 
 
-class SourceRequirements(BaseModel):
+class ResourceOptions(BaseModel):
+    wind_kw: Optional[float] = Field(default=None, gt=0)
+    panel_watts: int = Field(default=550, ge=100, le=1000)
+    storage_kind: Literal["lithium_ion", "flow_battery", "pumped_hydro", "flywheel"] = "lithium_ion"
+    initial_soc: float = Field(default=80, ge=0, le=100)
+    head_m: float = Field(default=100, gt=0, le=2000)
+
+
+class SourceRequirements(ResourceOptions):
     utility_voltage_kv: Optional[float] = Field(default=None, gt=0)
     utility_sc_mva: Optional[float] = Field(default=None, gt=0)
     utility_rx_ratio: Optional[float] = Field(default=None, gt=0)
@@ -42,6 +50,7 @@ class SourceRequirements(BaseModel):
 
 class TransformerRequirements(BaseModel):
     transformer_count: Optional[int] = Field(default=None, ge=1, le=6)
+    selected_kva: Optional[int] = None
     permitted_ratings_kva: List[float] = Field(default_factory=lambda: [500, 1000, 1250, 1600, 2000, 2500])
     primary_voltage_kv: Optional[float] = Field(default=None, gt=0)
     secondary_voltage_kv: Optional[float] = Field(default=None, gt=0)
@@ -151,7 +160,7 @@ class EngineeringSpecification(BaseModel):
         return hashlib.sha256(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()
 
 
-class RawRequirementInput(BaseModel):
+class RawRequirementInput(ResourceOptions):
     """Flexible user input allowing custom units before normalization."""
 
     project_name: str
@@ -174,7 +183,9 @@ class RawRequirementInput(BaseModel):
     utility_sc_mva: Optional[float] = None
     utility_rx_ratio: Optional[float] = None
     transformer_count: Optional[int] = None
-    transformer_impedance_percent: Optional[float] = None
+    transformer_impedance_percent: Optional[float] = Field(default=None, ge=2, lt=20)
+    transformer_group: Literal["Dyn11", "Dyn1", "Yyn0"] = "Dyn11"
+    transformer_kva: Optional[Literal[500, 1000, 1250, 1600, 2000, 2500, 3150]] = None
     backup_generator_required: bool = False
     generator_rating_kva: Optional[float] = None
     solar_pv_kw: Optional[float] = None
@@ -289,6 +300,8 @@ def compile_requirements(raw: RawRequirementInput) -> EngineeringSpecification:
         mv_voltage_kv=mv_kv,
         lv_voltage_kv=lv_kv,
         sources=SourceRequirements(
+            wind_kw=raw.wind_kw, panel_watts=raw.panel_watts, storage_kind=raw.storage_kind,
+            initial_soc=raw.initial_soc, head_m=raw.head_m,
             utility_voltage_kv=mv_kv,
             utility_sc_mva=utility_sc_mva,
             utility_rx_ratio=utility_rx,
@@ -300,6 +313,7 @@ def compile_requirements(raw: RawRequirementInput) -> EngineeringSpecification:
         ),
         transformers=TransformerRequirements(
             transformer_count=raw.transformer_count,
+            selected_kva=raw.transformer_kva, vector_group=raw.transformer_group,
             primary_voltage_kv=mv_kv,
             secondary_voltage_kv=lv_kv,
             impedance_percent=tx_z,

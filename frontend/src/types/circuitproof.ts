@@ -11,6 +11,7 @@ export interface Project {
   lv_voltage_kv: number;
   active_architecture_id: string | null;
   active_version_id: string | null;
+  spec_hash?: string | null;
   status: string;
   architecture_count: number;
   verification_summary: Record<VerificationStatus, number>;
@@ -46,11 +47,18 @@ export interface EngineeringSpecification {
     backup_generator_required: boolean;
     generator_rating_kva: number | null;
     solar_pv_kw: number | null;
+    wind_kw?: number | null;
+    storage_kind?: string;
+    panel_watts?: number;
+    initial_soc?: number;
+    head_m?: number;
     bess_power_kw: number | null;
     bess_energy_kwh: number | null;
   };
   transformers: {
     transformer_count: number | null;
+    selected_kva?: number | null;
+    vector_group?: string;
     impedance_percent: number | null;
     max_loading_percent: number;
   };

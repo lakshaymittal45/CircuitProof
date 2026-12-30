@@ -69,12 +69,12 @@ def _evaluate_outage(
             backup.in_service = True
             backup.slack = True
             # Shed non-critical loads if generator capacity < total demand
-            total_crit_mw = sum(l.p_mw * l.demand_factor for l in mod.loads if l.in_service and l.is_critical)
-            total_all_mw = sum(l.p_mw * l.demand_factor for l in mod.loads if l.in_service)
+            total_crit_mw = sum(load.p_mw * load.demand_factor for load in mod.loads if load.in_service and load.is_critical)
+            total_all_mw = sum(load.p_mw * load.demand_factor for load in mod.loads if load.in_service)
             if backup.sn_mva * backup.cos_phi * 0.95 < total_all_mw:
-                for l in mod.loads:
-                    if not l.is_critical:
-                        l.in_service = False
+                for load in mod.loads:
+                    if not load.is_critical:
+                        load.in_service = False
                 mitigation = (
                     f"Opened utility incomer & activated backup generator '{backup.id}' as island slack; "
                     f"shed non-critical loads (critical demand={total_crit_mw:.3f} MW)."
@@ -120,16 +120,24 @@ def _evaluate_outage(
     sub.generators = [g for g in mod.generators if g.in_service and g.bus_id in energized]
     sub.transformers = [t for t in mod.transformers if t.in_service and t.hv_bus_id in energized and t.lv_bus_id in energized]
     sub.cables = [c for c in mod.cables if c.in_service and c.from_bus_id in energized and c.to_bus_id in energized]
-    sub.lines = [l for l in mod.lines if l.in_service and l.from_bus_id in energized and l.to_bus_id in energized]
-    sub.loads = [l for l in mod.loads if l.in_service and l.bus_id in energized]
+    sub.lines = [line for line in mod.lines if line.in_service and line.from_bus_id in energized and line.to_bus_id in energized]
+    sub.loads = [load for load in mod.loads if load.in_service and load.bus_id in energized]
     sub.static_generators = [s for s in mod.static_generators if s.in_service and s.bus_id in energized]
     sub.battery_storages = [b for b in mod.battery_storages if b.in_service and b.bus_id in energized]
     sub.shunt_capacitors = [sc for sc in mod.shunt_capacitors if sc.in_service and sc.bus_id in energized]
+    # Keep only devices attached to equipment retained in the island.
+    retained = sub.component_map()
+    sub.circuit_breakers = [
+        cb for cb in mod.circuit_breakers
+        if cb.bus_id in energized and cb.protected_element_id in retained
+    ]
+    breaker_ids = {cb.id for cb in sub.circuit_breakers}
+    sub.protection_relays = [r for r in mod.protection_relays if r.breaker_id in breaker_ids]
     sub.switches = [
         sw for sw in mod.switches
         if sw.bus_id in energized and (
             (sw.element_type == "bus" and sw.element_id in energized)
-            or (sw.element_type != "bus")
+            or (sw.element_type != "bus" and sw.element_id in retained)
         )
     ]
 

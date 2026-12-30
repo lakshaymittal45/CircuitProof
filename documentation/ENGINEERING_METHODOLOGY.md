@@ -5,13 +5,13 @@ CircuitProof v1 targets **industrial three-phase electrical distribution system 
 
 ## 2. Electrical Modeling & Simulation
 ### 2.1 Primary Solver: `pandapower`
-- **Power Flow**: Newton-Raphson AC power flow (`runpp`) in per-unit representation (`S_base = 100 MVA` internal pandapower default or explicit base). Convergence (`res_bus` valid only if `net.converged == True`) is strictly enforced; non-converged runs never produce `PASS` verification evidence.
+- **Power Flow**: Newton-Raphson AC power flow (`runpp`) in per-unit representation using the model base power (100 MVA by default). Convergence (`res_bus` valid only if `net.converged == True`) is strictly enforced; non-converged runs never produce `PASS` verification evidence.
 - **Short-Circuit**: Three-phase fault calculations (`pandapower.shortcircuit.calc_sc`) using IEC 60909 options (`case="max"` / `"min"`, `fault="3ph"`). Requires `s_sc_max_mva` / `rx_max` on external grids and `vk_percent` / `vkr_percent` on transformers. Missing fault parameters result in `UNKNOWN` verification status, never silent defaults.
-- **Power Balance**: Verified independently via $\sum P_{\text{gen}} + P_{\text{grid}} = \sum P_{\text{load}} + P_{\text{loss}}$ within numerical solver tolerance ($10^{-4}$ MW).
+- **Power balance** requires both absolute residuals below 0.001 in MW and MVAr. Grid exchange and generation balance load and losses. See [the study definitions](ENGINEERING_ADVERSARY.md#study-definitions) for voltage, loading and unknown-data rules.
 
 ### 2.2 Secondary Cross-Validation Solver: `OpenDSS` (`opendssdirect.py`)
 - Canonical `ElectricalNetwork` models are exported to OpenDSS circuit scripts (`New Circuit`, `New Transformer`, `New Line`, `New Load`, `New Generator`, `New Capacitor`) with normalized kV LL, kVA, and per-unit impedances.
-- Cross-validation reports compare bus voltage magnitudes (pu), branch currents (A), and total system losses (kW/kvar), recording exact solver versions and documenting modeling differences (e.g., constant power load voltage cutoffs `vminpu`/`vmaxpu` in OpenDSS vs pandapower).
+- The adapter compares bus voltage magnitudes in pu and active losses in kW. The agreement flag checks both convergence flags and maximum voltage error. Losses are reported separately. Source impedance, transformer representation and switch modeling can differ.
 
 ### 2.3 Reactive Power Compensation
 Required capacitor bank sizing uses:
@@ -25,8 +25,12 @@ where $\phi_1 = \arccos(\text{PF}_{\text{initial}})$ and $\phi_2 = \arccos(\text
 - Coordination Time Interval (CTI) between downstream primary relay and upstream backup relay verified against minimum CTI (default 0.30 s) at maximum through-fault current.
 
 ## 3. Standards Registry & Honest Scope
-CircuitProof tracks rules referencing IEC 60364, IEC 60909, IEC 60947, IEC 60255, IEEE C37.112, and IS 732. Every verification certificate explicitly lists:
-1. Exact calculation engine & version.
-2. Solver configuration & numerical tolerances.
-3. Explicit modeling assumptions & limitations.
-4. Clear disclaimer that software verification does not constitute statutory or field certification.
+CircuitProof tracks rules referencing IEC 60364, IEC 60909, IEC 60947, IEC 60255, IEEE C37.112, and IS 732. References identify the intent of individual checks. Edition mapping, clause-level completeness, field data and independent review are still required. Review the inputs, solver and recorded limitations before using any result.
+
+## 4. Candidate selection
+
+The optimizer evaluates generated networks with AC load flow, screens voltage, power balance, thermal loading, budget and the configured N−1 test, then uses Pyomo and HiGHS to select one eligible candidate. The weighted objective combines capital cost in USD, active losses in kW, maximum voltage deviation in percentage points and a reliability penalty. A hard N−1 rejection removes infeasible designs before selection. This limits the interpretation of the penalty. The weights are decision preferences. They do not express a lifecycle cost. The selected candidate still requires ProofCheck, including protection and power factor.
+
+## 5. Reference and scope
+
+The 33-bus test compares all 33 voltage magnitudes against direct pandapower results within 0.00001 pu and active losses within 0.01 kW. It also checks approximate reference values of 0.91309 pu minimum voltage and 202.68 kW active loss. A separate OpenDSS test requires maximum voltage difference below 0.005 pu. The other five feeder cases are synthetic. See [research notes](LITERATURE_REVIEW.md) and [the daily study](examples/Hybrid-study.md) for provenance and assumptions.

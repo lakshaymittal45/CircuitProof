@@ -48,9 +48,11 @@ class RelayCoordinationPairResult(BaseModel):
     cti_required_s: float
     status: str  # "PASS" | "FAIL" | "UNKNOWN"
     reason: str
+    trip_curve: List[Dict[str, Optional[float]]] = Field(default_factory=list)
 
 
 class ProtectionCoordinationReport(BaseModel):
+    input_model_hash: str = ""
     standard_reference: str = "IEC 60255 / IEEE C37.112 IDMT"
     cti_required_s: float
     relay_pairs: List[RelayCoordinationPairResult] = Field(default_factory=list)
@@ -73,6 +75,7 @@ def analyze_protection_coordination(
     """Evaluate primary-backup IDMT time coordination using computed fault currents."""
     if not network.protection_relays:
         return ProtectionCoordinationReport(
+            input_model_hash=network.compute_model_hash(),
             cti_required_s=cti_required_s,
             overall_status="NOT_APPLICABLE",
             assumptions=["No protection relays defined in canonical network."],
@@ -80,6 +83,7 @@ def analyze_protection_coordination(
 
     if sc_output is None or sc_output.status != "completed":
         return ProtectionCoordinationReport(
+            input_model_hash=network.compute_model_hash(),
             cti_required_s=cti_required_s,
             overall_status="UNKNOWN",
             assumptions=["Short-circuit fault currents unavailable; relay trip times cannot be evaluated."],
@@ -140,6 +144,13 @@ def analyze_protection_coordination(
         t_prim = compute_idmt_trip_time_s(i_fault_primary_a, relay.pickup_current_a, relay.tms, relay.curve_type)
         t_back = compute_idmt_trip_time_s(i_fault_backup_a, backup.pickup_current_a, backup.tms, backup.curve_type)
 
+        # Refer both curves to the same fault bus for a common current axis.
+        curve = [
+            dict(ka=round(ik_ka * i / 20, 4),
+                 primary=compute_idmt_trip_time_s(i_fault_primary_a * i / 20, relay.pickup_current_a, relay.tms, relay.curve_type),
+                 backup=compute_idmt_trip_time_s(i_fault_backup_a * i / 20, backup.pickup_current_a, backup.tms, backup.curve_type))
+            for i in range(1, 21)
+        ]
         if t_prim is None or t_back is None:
             any_fail = True
             pair_results.append(RelayCoordinationPairResult(
@@ -147,7 +158,7 @@ def analyze_protection_coordination(
                 backup_relay_id=backup.id,
                 fault_bus_id=fault_bus,
                 fault_current_ka=ik_ka,
-                primary_trip_s=t_prim,
+                primary_trip_s=t_prim, trip_curve=curve,
                 backup_trip_s=t_back,
                 cti_required_s=cti_required_s,
                 status="FAIL",
@@ -168,7 +179,7 @@ def analyze_protection_coordination(
             backup_relay_id=backup.id,
             fault_bus_id=fault_bus,
             fault_current_ka=ik_ka,
-            primary_trip_s=t_prim,
+            primary_trip_s=t_prim, trip_curve=curve,
             backup_trip_s=t_back,
             cti_actual_s=cti_actual,
             cti_required_s=cti_required_s,
@@ -191,6 +202,7 @@ def analyze_protection_coordination(
         overall = "PASS"
 
     return ProtectionCoordinationReport(
+        input_model_hash=network.compute_model_hash(),
         cti_required_s=cti_required_s,
         relay_pairs=pair_results,
         overall_status=overall,

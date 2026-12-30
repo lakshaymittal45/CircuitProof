@@ -114,6 +114,26 @@ def validate_network(network: ElectricalNetwork, allow_disconnected: bool = Fals
                 message=f"ShuntCapacitor '{cap.id}' references missing bus '{cap.bus_id}'.",
             ))
 
+    # Exclude only the opened circuit, even when several share the same buses.
+    terminals = {
+        b.id: (b.from_bus_id, b.to_bus_id) for b in [*network.lines, *network.cables]
+    }
+    terminals.update({t.id: (t.hv_bus_id, t.lv_bus_id) for t in network.transformers})
+    open_circuits: Set[str] = set()
+    series_devices = [
+        (sw, sw.element_id) for sw in network.switches if sw.element_type != "bus"
+    ] + [(cb, cb.protected_element_id) for cb in network.circuit_breakers]
+    for device, target_id in series_devices:
+        if target_id not in comp_map or (
+            target_id in terminals and device.bus_id not in terminals[target_id]
+        ):
+            errors.append(ValidationIssue(
+                severity="error", code="INVALID_DEVICE_TERMINAL", component_id=device.id,
+                message=f"{device.id} has no valid terminal on {target_id} at {device.bus_id}.",
+            ))
+        elif device.in_service and not device.closed:
+            open_circuits.add(target_id)
+
     # Build bus-connectivity graph
     graph = nx.Graph()
     for b_id in bus_map:
@@ -155,7 +175,7 @@ def validate_network(network: ElectricalNetwork, allow_disconnected: bool = Fals
                 severity="error", code="TX_IMPEDANCE_INVALID", component_id=tx.id,
                 message=f"Transformer '{tx.id}' vkr_percent ({tx.vkr_percent}) cannot exceed vk_percent ({tx.vk_percent}).",
             ))
-        if tx.in_service:
+        if tx.in_service and tx.id not in open_circuits:
             graph.add_edge(tx.hv_bus_id, tx.lv_bus_id, component_id=tx.id)
 
     # Validate cables and lines
@@ -179,7 +199,7 @@ def validate_network(network: ElectricalNetwork, allow_disconnected: bool = Fals
                 severity="error", code="BRANCH_VOLTAGE_MISMATCH", component_id=branch.id,
                 message=f"Branch '{branch.id}' connects buses of different voltage levels ({fb.voltage_level_kv} kV vs {tb.voltage_level_kv} kV) without a transformer.",
             ))
-        if branch.in_service:
+        if branch.in_service and branch.id not in open_circuits:
             graph.add_edge(branch.from_bus_id, branch.to_bus_id, component_id=branch.id)
 
     # Validate switches (including bus-tie switches)
@@ -206,14 +226,6 @@ def validate_network(network: ElectricalNetwork, allow_disconnected: bool = Fals
                 ))
             else:
                 graph.add_edge(sw.bus_id, sw.element_id, component_id=sw.id)
-        elif sw.element_type in ("line", "cable", "transformer") and not sw.closed:
-            # Open branch switch removes that branch from energized topology
-            target = comp_map[sw.element_id]
-            if hasattr(target, "from_bus_id") and graph.has_edge(target.from_bus_id, target.to_bus_id):
-                # Only remove if this specific branch edge exists
-                graph.remove_edge(target.from_bus_id, target.to_bus_id)
-            elif hasattr(target, "hv_bus_id") and graph.has_edge(target.hv_bus_id, target.lv_bus_id):
-                graph.remove_edge(target.hv_bus_id, target.lv_bus_id)
 
     # Check energized paths from active sources
     source_buses: Set[str] = set()

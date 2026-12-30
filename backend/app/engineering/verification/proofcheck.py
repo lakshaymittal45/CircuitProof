@@ -90,9 +90,9 @@ RULE_REGISTRY: List[VerificationRuleMeta] = [
     VerificationRuleMeta(
         rule_code="LF-003",
         category="load_flow",
-        title="Network Active Power Balance",
+        title="Network Active and Reactive Power Balance",
         standard_id="Conservation of Power",
-        mathematical_condition="|P_grid + P_gen - P_load - P_loss| <= 1e-3 MW",
+        mathematical_condition="|ΔP| < 0.001 MW and |ΔQ| < 0.001 MVAr",
         required_inputs=["power_balance"],
     ),
     VerificationRuleMeta(
@@ -341,6 +341,21 @@ def _z3_check_network(network: ElectricalNetwork, spec: EngineeringSpecification
     return records
 
 
+def _thermal_check(devices, readings, limit, unknown=None):
+    limits = {o.id: min(limit, o.max_loading_percent) for o in devices if o.in_service}
+    if not limits:
+        return VerificationStatus.NOT_APPLICABLE, None, None, "No in-service equipment.", limits
+    missing = (unknown or set()) | (limits.keys() - readings.keys())
+    margins = {name: threshold - readings[name] for name, threshold in limits.items() if name not in missing}
+    failed = [f"{name} {readings[name]:.6f}% > {limits[name]:g}%" for name, m in margins.items() if m < 0]
+    status = VerificationStatus.FAIL if failed else VerificationStatus.UNKNOWN if missing else VerificationStatus.PASS
+    message = ", ".join(failed) if failed else "Checked against the lower of project and device limits."
+    if missing:
+        message += f" Missing measurements or cable installation data for {sorted(missing)}."
+    peak = max((readings[name] for name in margins), default=None)
+    return status, None if peak is None else f"{peak:.6f}", min(margins.values(), default=None), message, limits
+
+
 def run_proofcheck(
     network: ElectricalNetwork,
     spec: EngineeringSpecification,
@@ -354,6 +369,11 @@ def run_proofcheck(
     ts = datetime.now(timezone.utc).isoformat()
     model_hash = network.compute_model_hash()
 
+    for supplied in (lf_output, sc_output, prot_output, cont_output):
+        if supplied is not None and supplied.input_model_hash != model_hash:
+            raise ValueError("Study results belong to a different model version.")
+    if prot_output and prot_output.cti_required_s != spec.protection.coordination_time_margin_s:
+        raise ValueError("Protection results use a different coordination margin.")
     lf = lf_output or run_load_flow(
         network,
         v_min_override_pu=spec.constraints.v_min_pu,
@@ -394,7 +414,7 @@ def run_proofcheck(
     if not lf.converged:
         for code, title, req_id in [
             ("LF-002", "Permissible Bus Voltage Range", "REQ-V-LIM"),
-            ("LF-003", "Network Active Power Balance", "REQ-PBAL"),
+            ("LF-003", "Network Active and Reactive Power Balance", "REQ-PBAL"),
             ("LF-004", "Transformer Thermal Loading Limit", "REQ-TX-LOAD"),
             ("LF-005", "Feeder Cable Thermal Loading Limit", "REQ-CBL-LOAD"),
             ("LF-006", "Facility Power Factor Requirement", "REQ-PF"),
@@ -417,11 +437,16 @@ def run_proofcheck(
             ).finalize_hash())
     else:
         # LF-002: Bus Voltage Limits
-        vms = [b.vm_pu for b in lf.bus_voltages]
+        live_buses = {b.id for b in network.buses if b.in_service}
+        readings = {b.bus_id: b.vm_pu for b in lf.bus_voltages if b.bus_id in live_buses}
+        vms = list(readings.values())
         min_v = min(vms) if vms else 0.0
         max_v = max(vms) if vms else 0.0
-        v_ok = len(lf.voltage_violations) == 0 and len(vms) > 0
-        margin_v = min(min_v - spec.constraints.v_min_pu, spec.constraints.v_max_pu - max_v) if vms else None
+        complete = bool(vms) and readings.keys() == live_buses
+        outside = {name: vm for name, vm in readings.items()
+                   if not spec.constraints.v_min_pu <= vm <= spec.constraints.v_max_pu}
+        v_ok = complete and not outside
+        margin_v = min(min_v - spec.constraints.v_min_pu, spec.constraints.v_max_pu - max_v) if complete else None
         records.append(VerificationEvidenceRecord(
             evidence_id=f"EV-LF002-{model_hash[:8]}",
             requirement_id="REQ-V-LIM",
@@ -435,16 +460,16 @@ def run_proofcheck(
             calculation_engine=lf.engine_name,
             engine_version=lf.engine_version,
             calculation_timestamp=ts,
-            calculated_value=f"[{min_v:.4f}, {max_v:.4f}]",
+            calculated_value=f"[{min_v:.6f}, {max_v:.6f}]" if complete else None,
             units="pu",
             acceptance_threshold=f"[{spec.constraints.v_min_pu}, {spec.constraints.v_max_pu}] pu",
-            tolerance="1e-6 pu",
-            numerical_margin=round(margin_v, 5) if margin_v is not None else None,
-            status=VerificationStatus.PASS if v_ok else VerificationStatus.FAIL,
+            tolerance="No extra margin",
+            numerical_margin=margin_v,
+            status=VerificationStatus.PASS if v_ok else VerificationStatus.FAIL if outside else VerificationStatus.UNKNOWN,
             explanation=(
                 f"All {len(vms)} buses within voltage window [{spec.constraints.v_min_pu}, {spec.constraints.v_max_pu}] pu."
                 if v_ok
-                else f"Voltage violations: {lf.voltage_violations}"
+                else f"Voltage violations: {outside}" if outside else "Missing active bus voltages."
             ),
         ).finalize_hash())
 
@@ -456,42 +481,30 @@ def run_proofcheck(
             requirement_id="REQ-PBAL",
             rule_code="LF-003",
             category="load_flow",
-            title="Network Active Power Balance",
-            mathematical_condition="|P_grid + P_gen - P_load - P_loss| <= 1e-3 MW",
+            title="Network Active and Reactive Power Balance",
+            mathematical_condition="|ΔP| < 0.001 MW and |ΔQ| < 0.001 MVAr",
             input_model_hash=model_hash,
             input_parameters={},
             calculation_engine=lf.engine_name,
             engine_version=lf.engine_version,
             calculation_timestamp=ts,
-            calculated_value=f"{pb.active_power_mismatch_mw:.7f}" if pb else None,
-            units="MW",
-            acceptance_threshold="<= 0.001 MW",
-            tolerance="0.001 MW",
-            numerical_margin=round(0.001 - pb.active_power_mismatch_mw, 7) if pb else None,
-            status=VerificationStatus.PASS if pb_ok else VerificationStatus.FAIL,
-            explanation=(
-                f"Power balance satisfied (mismatch = {pb.active_power_mismatch_mw:.7f} MW)."
-                if pb_ok
-                else "Active power mismatch exceeded numerical tolerance."
-            ),
+            calculated_value=(f"{pb.active_power_mismatch_mw:.7f} MW, {pb.reactive_power_mismatch_mvar:.7f} MVAr"
+                              if pb else None),
+            units="MW, MVAr",
+            acceptance_threshold="Both absolute residuals < 0.001 in their respective units",
+            tolerance="0.001 MW, 0.001 MVAr",
+            numerical_margin=None,
+            status=(VerificationStatus.PASS if pb_ok else VerificationStatus.FAIL if pb else VerificationStatus.UNKNOWN),
+            explanation=("Active and reactive power balance satisfied." if pb_ok else
+                         "Power balance outside tolerance." if pb else "Missing power balance."),
+
         ).finalize_hash())
 
         # LF-004: Transformer Loading
-        if not lf.transformer_loadings:
-            tx_status = VerificationStatus.NOT_APPLICABLE
-            tx_val, tx_margin, tx_exp = None, None, "No transformers present in network."
-        else:
-            max_tx_pct = max(t.loading_percent for t in lf.transformer_loadings)
-            limit_tx = spec.constraints.max_transformer_loading_percent
-            over_tx = [t for t in lf.transformer_loadings if t.loading_percent > limit_tx]
-            tx_status = VerificationStatus.PASS if not over_tx else VerificationStatus.FAIL
-            tx_val = f"{max_tx_pct:.2f}"
-            tx_margin = round(limit_tx - max_tx_pct, 2)
-            tx_exp = (
-                f"Max transformer loading {max_tx_pct:.2f}% <= {limit_tx:.1f}% limit."
-                if not over_tx
-                else f"Transformer overload(s): {[f'{t.transformer_id}={t.loading_percent:.2f}%' for t in over_tx]} > {limit_tx:.1f}%."
-            )
+        tx_status, tx_val, tx_margin, tx_exp, tx_limits = _thermal_check(
+            network.transformers, {t.transformer_id: t.loading_percent for t in lf.transformer_loadings},
+            spec.constraints.max_transformer_loading_percent,
+        )
         records.append(VerificationEvidenceRecord(
             evidence_id=f"EV-LF004-{model_hash[:8]}",
             requirement_id="REQ-TX-LOAD",
@@ -499,40 +512,26 @@ def run_proofcheck(
             category="load_flow",
             title="Transformer Thermal Loading Limit",
             standard_reference="IEC 60076-7",
-            mathematical_condition=f"loading_% <= {spec.constraints.max_transformer_loading_percent}",
+            mathematical_condition=f"loading_% <= min({spec.constraints.max_transformer_loading_percent}, device limit)",
             input_model_hash=model_hash,
-            input_parameters={"max_loading_percent": spec.constraints.max_transformer_loading_percent},
+            input_parameters={"max_loading_percent": spec.constraints.max_transformer_loading_percent, "effective_limits": tx_limits},
             calculation_engine=lf.engine_name,
             engine_version=lf.engine_version,
             calculation_timestamp=ts,
             calculated_value=tx_val,
             units="%",
-            acceptance_threshold=f"<= {spec.constraints.max_transformer_loading_percent}%",
+            acceptance_threshold=f"<= min({spec.constraints.max_transformer_loading_percent}%, device limit)",
             numerical_margin=tx_margin,
             status=tx_status,
             explanation=tx_exp,
         ).finalize_hash())
 
         # LF-005: Cable Loading
-        if not lf.branch_loadings:
-            cbl_status = VerificationStatus.NOT_APPLICABLE
-            cbl_val, cbl_margin, cbl_exp = None, None, "No feeder cables/lines present in network."
-        else:
-            missing_install = [c.id for c in network.cables if c.installation_method is None]
-            max_cbl_pct = max(b.loading_percent for b in lf.branch_loadings)
-            limit_cbl = spec.constraints.max_cable_loading_percent
-            over_cbl = [b for b in lf.branch_loadings if b.loading_percent > limit_cbl]
-            if missing_install:
-                cbl_status = VerificationStatus.UNKNOWN
-                cbl_exp = f"Cannot verify thermal rating without cable installation/derating metadata on: {missing_install}."
-            elif over_cbl:
-                cbl_status = VerificationStatus.FAIL
-                cbl_exp = f"Cable overload(s): {[f'{b.branch_id}={b.loading_percent:.2f}%' for b in over_cbl]} > {limit_cbl:.1f}%."
-            else:
-                cbl_status = VerificationStatus.PASS
-                cbl_exp = f"Max feeder loading {max_cbl_pct:.2f}% <= {limit_cbl:.1f}% (derated)."
-            cbl_val = f"{max_cbl_pct:.2f}"
-            cbl_margin = round(limit_cbl - max_cbl_pct, 2)
+        cbl_status, cbl_val, cbl_margin, cbl_exp, cbl_limits = _thermal_check(
+            [*network.cables, *network.lines], {b.branch_id: b.loading_percent for b in lf.branch_loadings},
+            spec.constraints.max_cable_loading_percent,
+            {c.id for c in network.cables if c.in_service and not c.installation_method},
+        )
         records.append(VerificationEvidenceRecord(
             evidence_id=f"EV-LF005-{model_hash[:8]}",
             requirement_id="REQ-CBL-LOAD",
@@ -540,15 +539,15 @@ def run_proofcheck(
             category="load_flow",
             title="Feeder Cable Thermal Loading Limit",
             standard_reference="IEC 60364-5-52",
-            mathematical_condition=f"loading_% <= {spec.constraints.max_cable_loading_percent} (derated)",
+            mathematical_condition=f"loading_% <= min({spec.constraints.max_cable_loading_percent}, device limit) (derated)",
             input_model_hash=model_hash,
-            input_parameters={"max_cable_loading_percent": spec.constraints.max_cable_loading_percent},
+            input_parameters={"max_cable_loading_percent": spec.constraints.max_cable_loading_percent, "effective_limits": cbl_limits},
             calculation_engine=lf.engine_name,
             engine_version=lf.engine_version,
             calculation_timestamp=ts,
             calculated_value=cbl_val,
             units="%",
-            acceptance_threshold=f"<= {spec.constraints.max_cable_loading_percent}%",
+            acceptance_threshold=f"<= min({spec.constraints.max_cable_loading_percent}%, device limit)",
             numerical_margin=cbl_margin,
             status=cbl_status,
             explanation=cbl_exp,

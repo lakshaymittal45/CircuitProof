@@ -53,11 +53,17 @@ Reverification & Engineering Report / Evidence Package (PDF, JSON, CSV, SVG/PNG)
 - **`backend/app/engineering/voltage_analysis/`, `transformer_analysis/`, `cable_analysis/`**: Dedicated domain evaluators for voltage drop, transformer parallel compatibility/loading, cable thermal derating, and capacitor bank reactive compensation (`Q_c = P(tan φ1 - tan φ2)`).
 - **`backend/app/engineering/protection/`**: Overcurrent relay coordination (IEC 60255 / IEEE C37.112 IDMT curves), primary/backup selectivity, and coordination time interval (CTI) checks.
 - **`backend/app/engineering/contingency/`**: Deterministic N-1 outage simulations (transformer, feeder, source, generator loss) and critical load survivability checks.
-- **`backend/app/engineering/opendss_adapter/`**: Independent model exporter/runner using `opendssdirect.py` / `dss-python` for cross-solver validation against IEEE benchmarks and industrial models.
+- **`backend/app/engineering/opendss_adapter/`**: Independent model exporter/runner using `opendssdirect.py` / `dss-python` for cross-solver validation on the imported 33-bus model and selected industrial examples.
 - **`backend/app/engineering/optimization/`**: Staged Pyomo + HiGHS optimization for equipment sizing, topology selection, CAPEX + loss + reliability objective evaluation.
 - **`backend/app/engineering/verification/`**: ProofCheck verification engine with Z3 discrete/topological checks, numerical constraint evaluation, and immutable evidence records (`PASS`, `FAIL`, `UNKNOWN`, `NOT_APPLICABLE`, `PENDING`).
 - **`backend/app/engineering/dependency_tracking/`**: Directed acyclic graph (DAG) linking component parameter hashes to simulation and verification nodes for selective invalidation.
 - **`backend/app/engineering/repair/`**: Violation root-cause mapper, corrective proposal generator, isolated temporary model verification, and engineer approval workflow.
 - **`backend/app/engineering/reporting/`**: Reproducible PDF, JSON, CSV report and verification evidence package generator.
 - **`backend/app/ai/`**: Optional Google Gemini client (`google-genai` SDK) with strict function allowlist, schema validation, and graceful degradation.
-- **`frontend/`**: React + TypeScript + Vite + Tailwind CSS + XYFlow single-line diagram editor + Plotly.js engineering charts.
+- **`frontend/`**: React + TypeScript + Vite + Tailwind CSS + ELK-routed SVG drawings and Three.js network view + Plotly.js engineering charts.
+
+## Reviewed changes and AC studies
+
+The React dashboard, drawing inspector, version history and Engineering Adversary use the project message API. The deterministic parser in `engineering/design_changes.py` operates on a copy. The server persists previews with source hashes. Approval checks the active version, recomputes the dependency changes and stores nominal verification before returning. Independent reviews against the prior version become historical.
+
+`engineering/adversary.py` defines the point grid, checks and overload trials. `services/challenge_service.py` calculates each sample with a separate SQLAlchemy session and persists progress. `engineering/replay_study.py` provides offline reproduction from an exported study. The [API and storage reference](API_DOCUMENTATION.md) describes transaction boundaries and identifiers.

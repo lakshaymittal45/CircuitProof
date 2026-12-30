@@ -46,6 +46,7 @@ SUPPORTED_TOPOLOGIES = [
     "generator_backed",
     "grid_plus_pv",
     "battery_supported",
+    "wind_farm", "hybrid_microgrid", "split_bus", "triple_parallel",
 ]
 
 
@@ -220,11 +221,11 @@ def _build_single_architecture(
         display=DisplayMetadata(x=400, y=-70),
     ))
 
-    is_dual_tx = topology_type in ("dual_transformer", "main_tie_main", "double_bus") or (
+    is_dual_tx = topology_type in ("triple_parallel", "split_bus", "dual_transformer", "main_tie_main", "double_bus") or (
         spec.transformers.transformer_count is not None and spec.transformers.transformer_count >= 2
         and topology_type not in ("radial", "single_bus")
     )
-    if topology_type in ("generator_backed", "grid_plus_pv", "battery_supported") and spec.reliability.n_minus_1_required:
+    if topology_type in ("generator_backed", "grid_plus_pv", "battery_supported", "wind_farm", "hybrid_microgrid") and spec.reliability.n_minus_1_required:
         is_dual_tx = True
 
     # Sizing transformers: for N-1 dual transformer, each transformer must handle 100% of total demand (or critical demand)
@@ -233,12 +234,18 @@ def _build_single_architecture(
     else:
         req_tx_kva = total_kva / max_tx_load_frac
 
-    tx_entry, tx_specs = _select_transformer(req_tx_kva, mv_kv, lv_kv, spec.transformers.impedance_percent)
+    if topology_type == "triple_parallel":
+        req_tx_kva = total_kva / max_tx_load_frac / (2 if spec.reliability.n_minus_1_required else 3)
+    elif topology_type == "split_bus":
+        req_tx_kva = max(math.hypot(p_crit, q_crit), math.hypot(p_noncrit, q_noncrit)) * 1000 / max_tx_load_frac
+    tx_entry, tx_specs = _select_transformer(spec.transformers.selected_kva or req_tx_kva, mv_kv, lv_kv, spec.transformers.impedance_percent)
+    if tx_entry.rated_capacity < req_tx_kva:
+        limitations.append(f"Selected transformer below sizing target of {req_tx_kva:.0f} kVA. Review loading.")
     est_mv_ik_ka = sc_mva / (math.sqrt(3) * mv_kv)
     mv_cb_entry = _select_breaker((total_kva / (math.sqrt(3) * mv_kv)), mv_kv, est_fault_ka=est_mv_ik_ka * 1.1)
 
     # Approximate LV bus fault current (per parallel transformer when bus tie closed)
-    n_parallel_lv_tx = 2 if (is_dual_tx and topology_type not in ("main_tie_main", "double_bus")) else 1
+    n_parallel_lv_tx = 3 if topology_type == "triple_parallel" else 2 if is_dual_tx and topology_type != "split_bus" else 1
     est_lv_ik_ka = n_parallel_lv_tx * ((float(tx_specs["sn_mva"]) * 1000.0) / (math.sqrt(3) * lv_kv * (float(tx_specs["vk_percent"]) / 100.0))) / 1000.0
 
     # Helper to add transformer + MV/LV breakers
@@ -257,7 +264,8 @@ def _build_single_architecture(
             vkr_percent=float(tx_specs["vkr_percent"]),
             pfe_kw=float(tx_specs["pfe_kw"]),
             i0_percent=float(tx_specs["i0_percent"]),
-            vector_group=str(tx_specs.get("vector_group", "Dyn11")),
+            vector_group=spec.transformers.vector_group,
+            shift_degree={"Dyn11": -30.0, "Dyn1": 30.0, "Yyn0": 0.0}.get(spec.transformers.vector_group, 0.0),
             cooling_type=str(tx_specs.get("cooling_type", "ONAN")),
             max_loading_percent=spec.constraints.max_transformer_loading_percent,
             catalog_code=tx_entry.catalog_code,
@@ -325,7 +333,7 @@ def _build_single_architecture(
     lv_bus_crit = "BUS_LV_MAIN"
     lv_bus_noncrit = "BUS_LV_MAIN"
 
-    if topology_type in ("radial", "single_bus", "grid_plus_pv", "battery_supported") and not is_dual_tx:
+    if not is_dual_tx:
         buses.append(Bus(
             id="BUS_LV_MAIN",
             name=f"LV Main Switchboard ({lv_kv*1000:.0f} V)",
@@ -336,7 +344,7 @@ def _build_single_architecture(
             display=DisplayMetadata(x=400, y=310),
         ))
         _add_tx("TX_1", "BUS_MV_IN", "BUS_LV_MAIN", 400)
-    elif topology_type == "dual_transformer" or (is_dual_tx and topology_type not in ("main_tie_main", "double_bus")):
+    elif topology_type not in ("main_tie_main", "double_bus", "split_bus"):
         buses.append(Bus(
             id="BUS_LV_MAIN",
             name=f"LV Main Switchboard ({lv_kv*1000:.0f} V)",
@@ -348,7 +356,9 @@ def _build_single_architecture(
         ))
         _add_tx("TX_1", "BUS_MV_IN", "BUS_LV_MAIN", 280)
         _add_tx("TX_2", "BUS_MV_IN", "BUS_LV_MAIN", 520)
-    elif topology_type == "main_tie_main":
+        if topology_type == "triple_parallel":
+            _add_tx("TX_3", "BUS_MV_IN", "BUS_LV_MAIN", 760)
+    elif topology_type in ("main_tie_main", "split_bus"):
         buses.append(Bus(
             id="BUS_LV_A",
             name=f"LV Bus Section A (Critical, {lv_kv*1000:.0f} V)",
@@ -375,7 +385,7 @@ def _build_single_architecture(
             bus_id="BUS_LV_A",
             element_id="BUS_LV_B",
             element_type="bus",
-            closed=True,
+            closed=topology_type != "split_bus",
             switch_type="TIE",
         ))
         lv_bus_crit = "BUS_LV_A"
@@ -396,7 +406,7 @@ def _build_single_architecture(
             bus_id="BUS_MV_IN",
             element_id="BUS_MV_2",
             element_type="bus",
-            closed=True,
+            closed=topology_type != "split_bus",
             switch_type="TIE",
         ))
         buses.append(Bus(
@@ -425,7 +435,7 @@ def _build_single_architecture(
             bus_id="BUS_LV_A",
             element_id="BUS_LV_B",
             element_type="bus",
-            closed=True,
+            closed=topology_type != "split_bus",
             switch_type="TIE",
         ))
         lv_bus_crit = "BUS_LV_A"
@@ -519,7 +529,7 @@ def _build_single_architecture(
             voltage_level_kv=lv_kv,
             breaker_id=f_cb_id,
             protected_element_id=cable_id,
-            upstream_relay_id="REL_LV_TX_1",
+            upstream_relay_id="REL_LV_TX_2" if parent_bus == "BUS_LV_B" else "REL_LV_TX_1",
             curve_type="IEC_SI",
             pickup_current_a=round(i_load_a * 1.15, 1),
             tms=0.02,
@@ -581,7 +591,7 @@ def _build_single_architecture(
     # Backup Diesel Generator (for generator_backed or when required by N-1 / backup requirement)
     if topology_type == "generator_backed" or (
         (spec.sources.backup_generator_required or spec.reliability.n_minus_1_required)
-        and topology_type in ("main_tie_main", "dual_transformer", "double_bus", "battery_supported")
+        and topology_type in ("main_tie_main", "dual_transformer", "double_bus", "battery_supported", "wind_farm", "hybrid_microgrid", "split_bus", "triple_parallel")
     ):
         req_gen_kva = spec.sources.generator_rating_kva or ((p_crit * 1000.0) / 0.8 if p_crit > 0 else total_kva)
         gen_entry = _select_generator(req_gen_kva)
@@ -612,9 +622,11 @@ def _build_single_architecture(
         assumptions.append("Backup diesel generator modeled as standby (off-line during normal grid-parallel operation; dispatched on N-1 source outage).")
 
     # Solar PV
-    if topology_type in ("grid_plus_pv", "battery_supported"):
+    if topology_type in ("grid_plus_pv", "battery_supported", "hybrid_microgrid"):
         pv_kw = spec.sources.solar_pv_kw or round(spec.max_demand_kw * 0.25, 1)
-        pv_mw = round(pv_kw / 1000.0, 4)
+        panels = math.ceil(pv_kw * 1000 / spec.sources.panel_watts)
+        pv_kw = panels * spec.sources.panel_watts / 1000
+        pv_mw = pv_kw / 1000
         pv_cost = pv_kw * 950.0  # Illustrative $950/kWp industrial rooftop PV
         static_generators.append(StaticGenerator(
             id="PV_ARRAY_1",
@@ -625,6 +637,7 @@ def _build_single_architecture(
             q_mvar=0.0,
             sn_mva=round(pv_mw * 1.1, 4),
             source_kind="solar_pv",
+            panel_count=panels, panel_watts=spec.sources.panel_watts,
             parameter_source=ParameterSource.ASSUMPTION if spec.sources.solar_pv_kw is None else ParameterSource.USER,
             unit_cost_usd=pv_cost,
             display=DisplayMetadata(x=680, y=310),
@@ -632,27 +645,45 @@ def _build_single_architecture(
         capex += pv_cost
         inventory.append({"id": "PV_ARRAY_1", "category": "pv", "catalog": f"PV-{pv_kw:.0f}kW", "cost_usd": pv_cost})
 
-    # Battery Storage
-    if topology_type == "battery_supported":
+    if topology_type in ("wind_farm", "hybrid_microgrid"):
+        kw = spec.sources.wind_kw or spec.max_demand_kw * 0.25
+        cost = kw * 1550
+        static_generators.append(StaticGenerator(
+            id="WIND_1", name=f"Wind turbine ({kw:g} kW)", source_kind="wind",
+            bus_id=lv_bus_crit, voltage_level_kv=lv_kv, p_mw=kw / 1000,
+            sn_mva=kw * 1.1 / 1000, unit_cost_usd=cost,
+            parameter_source=ParameterSource.USER if spec.sources.wind_kw else ParameterSource.ASSUMPTION,
+        ))
+        inventory.append({"id": "WIND_1", "category": "wind", "catalog": f"WT-{kw:g}", "cost_usd": cost})
+        capex += cost
+        assumptions.append("Grid-following turbine converter at unity PF. Wind cost assumed at 1550 USD/kW.")
+
+    if topology_type in ("battery_supported", "hybrid_microgrid"):
         bess_kw = spec.sources.bess_power_kw or round(spec.max_demand_kw * 0.20, 1)
         bess_kwh = spec.sources.bess_energy_kwh or round(bess_kw * 2.0, 1)
-        bess_mw = round(bess_kw / 1000.0, 4)
-        bess_cost = bess_kwh * 350.0
+        bess_mw = bess_kw / 1000
+        kind = spec.sources.storage_kind
+        efficiency, cost_rate = {"lithium_ion": (0.90, 350), "flow_battery": (0.75, 450),
+                                 "pumped_hydro": (0.80, 200), "flywheel": (0.85, 900)}[kind]
+        bess_cost = bess_kwh * cost_rate
+        assumptions.append(f"{kind} equivalent at AC terminals. Illustrative {cost_rate} USD/kWh excluding civil works, {efficiency:.0%} round-trip efficiency.")
         battery_storages.append(BatteryStorage(
             id="BESS_1",
-            name=f"BESS ({bess_kw:.0f} kW / {bess_kwh:.0f} kWh)",
+            name=f"{kind.replace('_', ' ').title()} ({bess_kw:g} kW / {bess_kwh:g} kWh)",
+            storage_kind=kind, round_trip_efficiency=efficiency, soc_percent=spec.sources.initial_soc,
+            head_m=spec.sources.head_m if kind == "pumped_hydro" else None,
             voltage_level_kv=lv_kv,
             bus_id=lv_bus_crit,
-            p_mw=bess_mw * 0.5,  # illustrative peak-shaving discharge
+            p_mw=min(bess_mw * 0.5, bess_kwh / 1000 * spec.sources.initial_soc / 100 * math.sqrt(efficiency)),  # illustrative peak-shaving discharge
             max_p_mw=bess_mw,
             min_p_mw=-bess_mw,
-            max_e_mwh=round(bess_kwh / 1000.0, 4),
-            sn_mva=round(bess_mw * 1.1, 4),
+            max_e_mwh=bess_kwh / 1000,
+            sn_mva=bess_mw * 1.1,
             unit_cost_usd=bess_cost,
             display=DisplayMetadata(x=680, y=420),
         ))
         capex += bess_cost
-        inventory.append({"id": "BESS_1", "category": "bess", "catalog": f"BESS-{bess_kw:.0f}kW", "cost_usd": bess_cost})
+        inventory.append({"id": "BESS_1", "category": kind, "catalog": f"{kind}-{bess_kw:.0f}kW", "cost_usd": bess_cost})
 
     # Build explicit topological connections list G = (V, E)
     for tx in transformers:

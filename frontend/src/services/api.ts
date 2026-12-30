@@ -1,4 +1,5 @@
 import type { ArchitectureCandidate, EngineeringSpecification, Project } from "../types/circuitproof";
+import type { Bounds, Study, StudyHeader, Message, Sample } from "../types/study";
 import { auth } from "../lib/firebase";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
@@ -72,8 +73,15 @@ export const api = {
   // Projects
   listProjects: () => request<Project[]>("/projects"),
   getProject: (id: string) => request<Project>(`/projects/${id}`),
-  listMessages: (projectId: string) => request<any[]>(`/projects/${projectId}/messages`),
-  sendMessage: (projectId: string, content: string) => request<any[]>(`/projects/${projectId}/messages`, { method: "POST", body: JSON.stringify({ content }) }),
+  listMessages: (projectId: string) => request<Message[]>(`/projects/${projectId}/messages`),
+  sendMessage: (projectId:string, content:string, context?:{run_id?:string;case_index?:number;restore_id?:string}) =>
+    request<Message[]>(`/projects/${projectId}/messages`, {method:"POST",body:JSON.stringify({content,...context})}),
+  decide: (projectId:string,id:string,decision:"approve"|"reject") =>
+    request<Message>(`/projects/${projectId}/messages/${id}/${decision}`,{method:"POST"}),
+  challenges: (projectId:string)=>request<StudyHeader[]>(`/projects/${projectId}/challenges`),
+  challenge: (projectId:string,id:string)=>request<Study>(`/projects/${projectId}/challenges/${id}`),
+  startChallenge: (projectId:string,bounds:Bounds)=>request<{id:string}>(`/projects/${projectId}/challenges`,{method:"POST",body:JSON.stringify(bounds)}),
+  replay: (projectId:string,id:string,index:number)=>request<{matches:boolean;case:Sample}>(`/projects/${projectId}/challenges/${id}/replay/${index}`,{method:"POST"}),
   listUploads: (projectId: string) => request<any[]>(`/projects/${projectId}/uploads`),
   uploadFile: async (projectId: string, file: File) => {
     const data = new FormData(); data.append("file", file);
@@ -117,6 +125,8 @@ export const api = {
 
   // Simulations
   runSimulationBundle: (archId: string) => request<any>(`/architectures/${archId}/simulate`, { method: "POST" }),
+  dailyStudy: (id:string,sun:number,wind:number,demand:number) =>
+    request<import("../features/operations/DailyStudy").Hour[]>(`/architectures/${id}/daily-study?sun=${sun}&wind=${wind}&demand=${demand}`, {method:"POST"}),
   runLoadFlow: (archId: string, algorithm = "nr") => request<any>(`/architectures/${archId}/load-flow?algorithm=${algorithm}`, { method: "POST" }),
   runShortCircuit: (archId: string) => request<any>(`/architectures/${archId}/short-circuit`, { method: "POST" }),
   runProtection: (archId: string) => request<any>(`/architectures/${archId}/protection-analysis`, { method: "POST" }),

@@ -8,7 +8,6 @@ from app.api.routes import auth_router, router
 from app.core.config import get_settings
 from app.database.session import SessionLocal, init_db
 from app.services.catalog_service import seed_reference_data
-from app.core.config import get_settings
 
 
 @asynccontextmanager

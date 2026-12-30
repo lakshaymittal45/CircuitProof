@@ -231,7 +231,7 @@ def generate_pdf_report(
     small_style = ParagraphStyle("CPSmall", parent=styles["Normal"], fontSize=8, leading=10, textColor=colors.HexColor("#475569"))
 
     story = []
-    story.append(Paragraph(f"CIRCUITPROOF — ENGINEERING DESIGN & VERIFICATION REPORT", title_style))
+    story.append(Paragraph("CIRCUITPROOF — ENGINEERING DESIGN & VERIFICATION REPORT", title_style))
     story.append(Paragraph(
         f"<b>Project:</b> {project_name} &nbsp;|&nbsp; <b>Model Version:</b> v{model_version} &nbsp;|&nbsp; "
         f"<b>Architecture:</b> {network.architecture_type} &nbsp;|&nbsp; "

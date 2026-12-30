@@ -6,6 +6,24 @@ CircuitProof is a web-based workstation for designing and analyzing three-phase 
 
 Repository: [github.com/lakshaymittal45/CircuitProof](https://github.com/lakshaymittal45/CircuitProof)
 
+## Review a design
+
+In **Requirements**, set the transformer rating, vector group and impedance, PV module wattage, wind capacity and storage type. Save the structured form. Choose designs in **Architecture candidates** before generating. The additional templates include a normally open split bus, three parallel transformers, wind generation and a grid-connected hybrid microgrid.
+
+For a day study, select a candidate and open **Single-line & 3D → 3D → Run day** or use the Scenarios page. Click a chart, drag the hour slider or start playback. Select equipment to review its traces. Each graph can be saved as SVG. See the [hybrid study and CSV](documentation/examples/Hybrid-study.md) for sample inputs and limitations.
+
+Generate and select an architecture, then open **Single-line & 3D**. Compare the schematic and block drawing side by side, select an equipment ID to inspect ratings, or orbit the 3D model. Use **Fit width** for wide networks. Download each complete drawing as SVG and the equipment schedule as CSV.
+
+The [industrial example](documentation/examples/README.md) includes both drawings, a 3D preview, the equipment schedule and the basis for the displayed calculations.
+
+## Challenge and revise a design
+
+Open **Engineering Adversary** after selecting an architecture. Sweep demand and grid voltage, open a failed cell, replay it and compare changes. Approving a preview creates a new version, runs nominal ProofCheck and repeats the original sweep. For a direct edit, use the project conversation or the drawing inspector. All prices in the worked example are illustrative.
+
+The [2 MW walkthrough](documentation/ENGINEERING_ADVERSARY.md) includes two downloadable studies and offline replay commands. In the example, an extra parallel cable run brought feeder loading below the configured limit at 120% demand and nominal grid voltage. Six of nine operating points still had violations.
+
+See the [implementation matrix](documentation/IMPLEMENTATION_MATRIX.md), [API and storage reference](documentation/API_DOCUMENTATION.md), [research notes](documentation/LITERATURE_REVIEW.md) and [technical report](documentation/TECHNICAL_REPORT.md) for scope and test evidence.
+
 ## What it does
 
 - Organizes work into persistent projects with requirements, messages, network versions, and audit history.
@@ -13,7 +31,7 @@ Repository: [github.com/lakshaymittal45/CircuitProof](https://github.com/lakshay
 - Represents networks as a versioned canonical model, validates topology and equipment data, and generates candidate arrangements such as radial, dual-transformer, main-tie-main, and grid-plus-renewables designs.
 - Runs engineering analyses including AC load flow, short circuit, voltage, cable, transformer, protection-coordination, contingency, and operating-scenario calculations.
 - Optimizes candidate designs, records ProofCheck verification evidence, tracks dependencies for invalidation, and proposes repairs for engineer review.
-- Presents projects and results in a React interface with an editable single-line diagram, charts, and downloadable project/report exports.
+- Presents projects and results in a React interface with linked single-line, block and 3D network views, charts, and downloadable project/report exports.
 - Supports Firebase-based authentication. Provider credentials and settings must be configured for the chosen login flows.
 
 The project is under active development. Some integrations and workflows remain incomplete or depend on external services and runtimes; see [PROJECT_STATUS.md](PROJECT_STATUS.md) and [documentation/DEVELOPMENT_ROADMAP.md](documentation/DEVELOPMENT_ROADMAP.md).
@@ -32,7 +50,7 @@ AI may assist with interpretation or summaries, but it does not replace the calc
 
 ## Technology
 
-- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, XYFlow, Plotly.js, and Firebase Web SDK.
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, ELK, Three.js, Plotly.js, and Firebase Web SDK.
 - **Backend:** Python 3.11+, FastAPI, Pydantic, SQLAlchemy, and Alembic.
 - **Engineering:** pandapower, OpenDSS adapter, Pyomo/HiGHS, Z3, NetworkX, NumPy, SciPy, and pandas.
 - **Storage:** SQLite is available for local development and tests; PostgreSQL is used by the Docker Compose setup.

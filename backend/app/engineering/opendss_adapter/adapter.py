@@ -68,6 +68,8 @@ def generate_opendss_script(network: ElectricalNetwork) -> str:
     for tx in network.transformers:
         if not tx.in_service:
             continue
+        connections = "wye, wye" if tx.vector_group == "Yyn0" else "delta, wye"
+        lead_lag = "lead" if tx.vector_group == "Dyn11" else "lag"
         kva = tx.sn_mva * 1000.0
         xhl = max(0.01, math.sqrt(max(0.0, tx.vk_percent**2 - tx.vkr_percent**2)))
         pct_load_loss = tx.vkr_percent
@@ -75,7 +77,7 @@ def generate_opendss_script(network: ElectricalNetwork) -> str:
         lines.append(
             f"New Transformer.{tx.id} phases=3 windings=2 "
             f"buses=({tx.hv_bus_id}, {tx.lv_bus_id}) "
-            f"conns=(delta, wye) kvs=({tx.vn_hv_kv}, {tx.vn_lv_kv}) "
+            f"conns=({connections}) leadlag={lead_lag} kvs=({tx.vn_hv_kv}, {tx.vn_lv_kv}) "
             f"kvas=({kva}, {kva}) xhl={xhl:.4f} %loadloss={pct_load_loss:.4f} "
             f"%noloadloss={pct_noload_loss:.4f} %imag={tx.i0_percent:.4f}"
         )

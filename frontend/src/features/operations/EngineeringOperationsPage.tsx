@@ -4,6 +4,9 @@ import { Play } from "lucide-react";
 import { api } from "../../services/api";
 import type { ArchitectureCandidate, Project } from "../../types/circuitproof";
 import { AnalysisResultView } from "./AnalysisResultView";
+import {ChangeReview} from "./ChangeReview";
+import type { Message } from "../../types/study";
+import { DailyStudy } from "./DailyStudy";
 import { SingleLineDiagram } from "./SingleLineDiagram";
 
 interface Props {
@@ -24,7 +27,7 @@ interface Props {
 }
 
 const TITLES: Record<Props["mode"], string> = {
-  diagram: "Single-Line Diagram",
+  diagram: "Single-line, block & 3D diagrams",
   "electrical-analysis": "Electrical Analysis",
   "short-circuit": "Short-Circuit Analysis",
   protection: "Protection Coordination",
@@ -76,6 +79,9 @@ function saveFile(blob: Blob, fileName: string) {
 export const EngineeringOperationsPage: React.FC<Props> = ({ project, mode, onUpdated }) => {
   const navigate = useNavigate();
   const [architectures, setArchitectures] = useState<ArchitectureCandidate[]>([]);
+  const [notice,setNotice]=useState("");
+  const [versions,setVersions]=useState<any[]>([]);
+  const [restore,setRestore]=useState<Message>();
   const [result, setResult] = useState<any>(null);
   const [rows, setRows] = useState<any[]>([]);
   const [exportFormat, setExportFormat] = useState<
@@ -87,7 +93,7 @@ export const EngineeringOperationsPage: React.FC<Props> = ({ project, mode, onUp
   useEffect(() => {
     setResult(null);
     setError(null);
-    setRows([]);
+    setRows([]);setRestore(undefined);setVersions([]);
     if (!project) {
       setArchitectures([]);
       return;
@@ -96,7 +102,7 @@ export const EngineeringOperationsPage: React.FC<Props> = ({ project, mode, onUp
     let cancelled = false;
     const loadPageData = async () => {
       try {
-        const [candidates, pageRows] = await Promise.all([
+        const [candidates, pageRows,history] = await Promise.all([
           api.listArchitectures(project.id),
           mode === "history"
             ? api.getAuditLogs(project.id)
@@ -105,10 +111,11 @@ export const EngineeringOperationsPage: React.FC<Props> = ({ project, mode, onUp
               : mode === "settings"
                 ? api.getStandards()
                 : Promise.resolve([]),
+          mode==="history" ? api.getNetworkVersions(project.id) : Promise.resolve([]),
         ]);
         if (cancelled) return;
         setArchitectures(candidates);
-        setRows(pageRows);
+        setRows(pageRows);setVersions(history);
       } catch (err) {
         if (cancelled) return;
         setArchitectures([]);
@@ -118,7 +125,7 @@ export const EngineeringOperationsPage: React.FC<Props> = ({ project, mode, onUp
 
     loadPageData();
     return () => { cancelled = true; };
-  }, [project?.id, mode]);
+  }, [project?.id, project?.active_version_id,mode]);
 
   if (!project) return <div className="text-sm text-slate-400">Select or create a project first.</div>;
 
@@ -136,6 +143,7 @@ export const EngineeringOperationsPage: React.FC<Props> = ({ project, mode, onUp
       let response: any;
       if (mode === "optimization") response = await api.optimizeProject(project.id);
       if (mode === "proofcheck" && selected) response = await api.verifyArchitecture(selected.id);
+      if(mode==="repair"&&!project.active_architecture_id)throw new Error("Select an architecture before generating repairs.");
       if (mode === "repair" && selected) response = await api.generateRepairs(selected.id);
       if (mode === "electrical-analysis" && selected) response = await api.runLoadFlow(selected.id);
       if (mode === "short-circuit" && selected) response = await api.runShortCircuit(selected.id);
@@ -193,7 +201,7 @@ export const EngineeringOperationsPage: React.FC<Props> = ({ project, mode, onUp
             {selected.feasibility_status.replace(/_/g, " ")}
           </span>
         </div>
-        <SingleLineDiagram network={selected.network} />
+        <SingleLineDiagram key={selected.id+selected.model_hash} archId={selected.id} network={selected.network} project={selected.id===project.active_architecture_id?project:undefined} refresh={onUpdated} />
       </div>
     );
   }
@@ -244,8 +252,24 @@ export const EngineeringOperationsPage: React.FC<Props> = ({ project, mode, onUp
         )}
       </div>
 
+      {notice&&mode==="repair"&&<p role="status" className="rounded border p-3 text-xs">{notice}</p>}
       {error && <div className="p-3 rounded border border-red-800 bg-red-950/60 text-xs text-red-200">{error}</div>}
 
+      {mode === "scenarios" && selected && <DailyStudy key={selected.id+selected.model_hash} archId={selected.id}/>}
+      {mode==="history"&&project.active_version_id&&<section className="rounded-xl border p-4 text-xs">
+        <h2 className="mb-2 text-sm font-semibold">Design versions · restore as a new version</h2>
+        {versions.filter(v=>v.network_model_id===versions.find(t=>t.id===project.active_version_id)?.network_model_id).map(v=>
+          <div key={v.id} className="flex flex-wrap items-center gap-3 border-t py-2">
+           <b>v{v.version_number}</b><span>{v.change_summary}</span><code>{v.model_hash.slice(0,10)}</code>
+           {v.id===project.active_version_id?<b>Current</b>:<button disabled={loading} className="ml-auto rounded border px-2 py-1" onClick={async()=>{
+             setLoading(true);setError(null);
+             try{setRestore((await api.sendMessage(project.id,"Review version "+v.version_number,{restore_id:v.id}))[1])}
+             catch(e){setError(e instanceof Error?e.message:"Preview failed")}
+             finally{setLoading(false)}
+           }}>Preview restore</button>}
+          </div>)}
+        {restore&&<ChangeReview key={restore.id} project={project} message={restore} refresh={onUpdated}/>}
+      </section>}
       {mode === "history" && (
         <div className="rounded border border-slate-800 divide-y divide-slate-800">
           {rows.length === 0 && <div className="p-4 text-xs text-slate-500">No audit events.</div>}
@@ -300,6 +324,21 @@ export const EngineeringOperationsPage: React.FC<Props> = ({ project, mode, onUp
 
       {result && mode !== "history" && mode !== "reports" && (
         <AnalysisResultView
+          busy={loading}
+          onDecision={async(id,accept)=>{
+            setLoading(true);setError(null);setNotice("");
+            try{
+              if(accept){
+                const answer=await api.acceptRepair(id);
+                setNotice("Saved v"+answer.version_number+" · ProofCheck "+Object.entries(answer.proofcheck.counts).map(([name,count])=>name+" "+count).join(" · "));
+                setResult(null);onUpdated();
+              }else{
+                await api.rejectRepair(id);
+                setResult({...result,proposals:result.proposals.map((p:any)=>p.id===id?{...p,status:"rejected"}:p)});
+              }
+            }catch(e){setError(e instanceof Error?e.message:"Decision could not be recorded.")}
+            finally{setLoading(false)}
+          }}
           mode={
             mode === "electrical-analysis" ||
             mode === "short-circuit" ||

@@ -93,7 +93,7 @@ This is a conceptual view of the repository modules, not a deployment topology o
 
 ### 4.2 Frontend
 
-The frontend is a React 18 and TypeScript single-page application built with Vite. Its route composition separates the landing/authentication experience, dashboard, project creation, requirements, architecture selection, and engineering operations. XYFlow is used for the single-line diagram experience; Plotly is used for charts. The API client centralizes requests and attaches Firebase bearer tokens when a Firebase user is present.
+The frontend is a React 18 and TypeScript single-page application built with Vite. Its route composition separates the landing/authentication experience, dashboard, project creation, requirements, architecture selection, and engineering operations. ELK routes a shared equipment graph for SVG single-line and block drawings. Three.js renders the same graph in 3D. Plotly renders engineering charts. The API client centralizes requests and attaches Firebase bearer tokens when a Firebase user is present.
 
 Primary entry points include [App.tsx](../frontend/src/App.tsx), [API client](../frontend/src/services/api.ts), [authentication context](../frontend/src/auth/AuthContext.tsx), and the feature pages under [frontend/src/features](../frontend/src/features).
 

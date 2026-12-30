@@ -11,4 +11,6 @@
 4. **Dependency-Aware Verification & Automated Design Repair**: Models parameter-to-evidence provenance as a Directed Acyclic Graph (DAG). Parameter edits trigger fine-grained SHA-256 hash comparison, invalidating only affected downstream evidence while preserving valid independent records, and generating versioned, re-simulated repair proposals for engineer approval.
 
 ## Reproducible Research Evaluation
-Benchmarks compare four workflow tiers (A: Manual reference, B: Open-loop generation, C: Generation + AC validation & optimization, D: Full CircuitProof with ProofCheck, DAG tracking, and Repair) across IEEE test feeders (13, 33, 34, 37, 69, 123) and the synthetic **CircuitProof Industrial Design Benchmark (CPIDB)**.
+The planned controlled comparison includes a manual design, generated candidates, optimized selection, nominal verification and the reviewed challenge workflow. Current evidence consists of the imported 33-bus case, synthetic test circuits and industrial demonstrations. The five other legacy feeder IDs describe generated circuits. CPIDB and the full comparison remain future work.
+
+See [the focused literature review](LITERATURE_REVIEW.md) for existing methods, the proposed research question and the limits of the evidence. These are candidate contributions for evaluation.

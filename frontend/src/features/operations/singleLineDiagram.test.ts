@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { ElectricalNetwork } from "../../types/circuitproof";
 import { buildSingleLineGraph } from "./SingleLineDiagram";
+import { demand, layout, withProtection, axis, H } from "./networkDrawing";
 
 describe("buildSingleLineGraph", () => {
-  it("draws source, transformer, feeder, bus and load connections from the network", () => {
+  it("applies demand factors and combines signed reactive loads before computing PF", () => {
+    expect(
+      demand([
+        { p_mw: 2, q_mvar: 1, demand_factor: 0.5 },
+        { p_mw: 0, q_mvar: -0.5 },
+        { p_mw: 5, in_service: false },
+      ]),
+    ).toEqual({ p: 1000, q: 0, s: 1000, pf: 1 });
+  });
+
+  it("draws source, transformer, feeder, bus and load connections from the network", async () => {
     const network: ElectricalNetwork = {
       schema_version: "1.0",
       network_id: "NETWORK_1",
@@ -12,11 +23,33 @@ describe("buildSingleLineGraph", () => {
       architecture_type: "radial",
       version: 1,
       buses: [
-        { id: "BUS_MV", name: "11 kV Bus", voltage_level_kv: 11, display: { x: 400, y: 40 } },
-        { id: "BUS_LV", name: "415 V Bus", voltage_level_kv: 0.415, display: { x: 400, y: 310 } },
-        { id: "BUS_LOAD", name: "Process Panel", voltage_level_kv: 0.415, display: { x: 400, y: 460 } },
+        {
+          id: "BUS_MV",
+          name: "11 kV Bus",
+          voltage_level_kv: 11,
+          display: { x: 400, y: 40 },
+        },
+        {
+          id: "BUS_LV",
+          name: "415 V Bus",
+          voltage_level_kv: 0.415,
+          display: { x: 400, y: 310 },
+        },
+        {
+          id: "BUS_LOAD",
+          name: "Process Panel",
+          voltage_level_kv: 0.415,
+          display: { x: 400, y: 460 },
+        },
       ],
-      grid_sources: [{ id: "GRID_1", name: "Utility", bus_id: "BUS_MV", voltage_level_kv: 11 }],
+      grid_sources: [
+        {
+          id: "GRID_1",
+          name: "Utility",
+          bus_id: "BUS_MV",
+          voltage_level_kv: 11,
+        },
+      ],
       transformers: [
         {
           id: "TX_1",
@@ -42,7 +75,16 @@ describe("buildSingleLineGraph", () => {
           max_i_ka: 0.5,
         },
       ],
-      loads: [{ id: "LOAD_1", name: "Process Load", bus_id: "BUS_LOAD", p_mw: 0.8, q_mvar: 0.2, is_critical: true }],
+      loads: [
+        {
+          id: "LOAD_1",
+          name: "Process Load",
+          bus_id: "BUS_LOAD",
+          p_mw: 0.8,
+          q_mvar: 0.2,
+          is_critical: true,
+        },
+      ],
       lines: [],
       generators: [],
       static_generators: [],
@@ -60,18 +102,82 @@ describe("buildSingleLineGraph", () => {
     const nodeIds = new Set(nodes.map((node) => node.id));
 
     expect(nodeIds).toEqual(
-      new Set(["bus:BUS_MV", "bus:BUS_LV", "bus:BUS_LOAD", "source:GRID_1", "transformer:TX_1", "load:LOAD_1", "branch:CBL_1"]),
-    );
-    expect(edges).toHaveLength(6);
-    expect(edges.every((edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target))).toBe(true);
-    expect(nodes.find((node) => node.id === "branch:CBL_1")?.data.hasBreaker).toBe(true);
-    expect(edges).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ source: "source:GRID_1", target: "bus:BUS_MV" }),
-        expect.objectContaining({ source: "bus:BUS_MV", target: "transformer:TX_1" }),
-        expect.objectContaining({ source: "transformer:TX_1", target: "bus:BUS_LV" }),
-        expect.objectContaining({ source: "branch:CBL_1", target: "bus:BUS_LOAD" }),
+      new Set([
+        "bus:BUS_MV",
+        "bus:BUS_LV",
+        "bus:BUS_LOAD",
+        "source:GRID_1",
+        "transformer:TX_1",
+        "load:LOAD_1",
+        "branch:CBL_1",
       ]),
     );
+    expect(edges).toHaveLength(6);
+    expect(
+      edges.every(
+        (edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target),
+      ),
+    ).toBe(true);
+    expect(
+      nodes.find((node) => node.id === "branch:CBL_1")?.data.hasBreaker,
+    ).toBe(true);
+    expect(edges).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          source: "source:GRID_1",
+          target: "bus:BUS_MV",
+        }),
+        expect.objectContaining({
+          source: "bus:BUS_MV",
+          target: "transformer:TX_1",
+        }),
+        expect.objectContaining({
+          source: "transformer:TX_1",
+          target: "bus:BUS_LV",
+        }),
+        expect.objectContaining({
+          source: "branch:CBL_1",
+          target: "bus:BUS_LOAD",
+        }),
+      ]),
+    );
+    Object.assign(network.circuit_breakers[0], {
+      bus_id: "BUS_LV",
+      closed: false,
+      rated_current_a: 800,
+    });
+    network.switches.push({
+      id: "SW",
+      element_type: "transformer",
+      bus_id: "BUS_LV",
+      element_id: "TX_1",
+      closed: true,
+    });
+    const graph = withProtection(network);
+    expect(graph.warnings).toEqual([]);
+    expect(graph.edges).toContainEqual({
+      source: "switch:SW",
+      target: "bus:BUS_LV",
+    });
+    expect(graph.edges).toContainEqual({
+      source: "bus:BUS_LV",
+      target: "breaker:CB_1",
+    });
+    const drawing = await layout(graph);
+    expect(drawing.wires.filter((w) => w.inactive)).toHaveLength(2);
+    expect(drawing.wires).toHaveLength(graph.edges.length);
+    for (const { source, target } of graph.edges) {
+      const a = drawing.nodes.find((d) => d.id === source)!;
+      const b = drawing.nodes.find((d) => d.id === target)!;
+      expect(
+        drawing.wires.some(
+          ({ points: p }) =>
+            p[0].x === a.x + axis &&
+            p[0].y === a.y + H &&
+            p[p.length - 1].x === b.x + axis &&
+            p[p.length - 1].y === b.y,
+        ),
+      ).toBe(true);
+    }
   });
 });

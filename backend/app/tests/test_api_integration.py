@@ -145,6 +145,11 @@ def test_full_demo_workflow_end_to_end(client: TestClient):
     assert r.status_code == 200
     assert r.json()["is_selected"] is True
 
+    daily = client.post(f"/api/architectures/{best_id}/daily-study?sun=0.8&wind=7&demand=1")
+    assert daily.status_code == 200 and len(daily.json()) == 24
+    assert "CB_LV_TX_1" in daily.json()[0]["values"]
+    assert client.post(f"/api/architectures/{best_id}/daily-study?wind=-2").status_code == 422
+
     # 6. Simulate & Verify with ProofCheck
     r = client.post(f"/api/architectures/{best_id}/simulate")
     assert r.status_code == 200
@@ -203,9 +208,77 @@ def test_full_demo_workflow_end_to_end(client: TestClient):
     assert exported["project"]["id"] == proj_id
     assert exported["requirements"]
     assert exported["network_models"]
-    assert exported["simulations"]
+    day = next(s for s in exported["simulations"] if s["analysis_type"] == "daily_study")
+    assert day["solver_config_json"]["wind"] == 7 and day["is_stale"]
+    assert day["result"]["detailed_results_json"]["hours"] == daily.json()
     assert exported["verification_records"]
 
     delete_r = client.delete(f"/api/projects/{proj_id}")
     assert delete_r.status_code == 204
     assert client.get(f"/api/projects/{proj_id}").status_code == 404
+
+
+def test_challenge_change_recheck_and_replay(client):
+    project = client.post("/api/projects/demo").json()
+    base = "/api/projects/" + project["id"]
+    candidate = client.post(base + "/architectures/generate", json={"requested_topologies": ["radial"]}).json()[0]
+    arch = "/api/architectures/" + candidate["id"]
+    assert client.post(arch + "/select").status_code == 200
+    before = client.get(base + "/network").json()
+    params = {"minimum_load_pct": 85, "maximum_load_pct": 145, "voltage_delta_pu": 0.07}
+    assert client.post(base + "/challenges", json={**params, "samples": 101}).status_code == 422
+    job = client.post(base + "/challenges", json=params)
+    assert job.status_code == 202
+    path = base + "/challenges/" + job.json()["id"]
+    results = client.get(path).json()
+    assert results["status"] == "completed" and results["current"]
+    assert len(results["cases"]) == 9
+    from app.engineering.replay_study import replay
+    assert replay(results) == []
+    results["cases"][2]["min_pu"] = 0.123
+    assert replay(results) == [2]
+    assert results["cases"][1]["outcome"] == "VIOLATION"
+    assert any(v["rule"] == "LF-002" for v in results["cases"][1]["violations"])
+    assert results["cases"][0]["scenario_hash"] == before["model_hash"]
+    assert client.post(path + "/replay/1").json()["matches"]
+    assert client.post(path + "/replay/99").status_code == 404
+    assert client.get(base + "/network").json() == before
+
+    def send(text, **kwargs):
+        return client.post(base + "/messages", json={"content": text, **kwargs}).json()[1]
+
+    preview = send("Increase industrial load by 20%", run_id=results["id"], case_index=1)
+    assert preview["review"]["after"]["demand_kw"] == pytest.approx(2520)
+    assert preview["review"]["before"]["voltage_delta_pu"] == -0.07
+    assert send("increase load by 999%")["review"] is None
+    other = send("Add 300 kvar capacitor bank at BUS_LV_MAIN")
+    assert other["review"]["cost_delta"] == 9500
+    assert client.get(base + "/network").json() == before
+    decision = base + "/messages/" + preview["id"] + "/approve"
+    approved = client.post(decision)
+    assert approved.status_code == 200, approved.text
+    outcome = approved.json()["review"]
+    assert outcome["state"] == "approved" and outcome["proofcheck"]
+    repeat = client.get(base + "/challenges/" + outcome["repeat_id"]).json()
+    assert repeat["status"] == "completed" and repeat["current"]
+    assert repeat["version"] == 2 and repeat["config"]["bounds"] == results["config"]["bounds"]
+    assert repeat["cases"][1]["scenario_hash"] == preview["review"]["after"]["scenario_hash"]
+    assert client.post(base + "/messages", json={"content": "run load flow", "run_id": []}).status_code == 422
+    assert client.post(decision).status_code == 409
+    assert client.post(base + "/messages/" + other["id"] + "/approve").status_code == 409
+    assert client.get(arch + "/verification").json()["counts"] == outcome["proofcheck"]
+    assert not client.get(path).json()["current"]
+    assert client.post(path + "/replay/1").json()["matches"]
+    after = client.get(base + "/network").json()
+    assert after["model_hash"] == preview["review"]["draft_hash"]
+    restore = send("Review earlier design", restore_id=before["version_id"])
+    assert restore["review"]["draft_hash"] == before["model_hash"]
+    assert client.post(base + "/messages/" + restore["id"] + "/reject").status_code == 200
+    assert client.get(base + "/network").json() == after
+    pending = send("Decrease load by 5%")
+    spec = client.get(base + "/requirements").json()["specification"]
+    spec["constraints"]["v_min_pu"] = 0.96
+    assert client.post(base + "/requirements", json={"specification": spec}).status_code == 200
+    assert not client.get(arch + "/verification").json()["records"]
+    assert client.post(base + "/messages/" + pending["id"] + "/approve").status_code == 409
+    assert client.get(base + "/export").json()["messages"]

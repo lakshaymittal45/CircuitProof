@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+import time
+import pandapower
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
+from fastapi import APIRouter, BackgroundTasks, Request, Query, Depends, HTTPException, status, UploadFile, File
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -24,6 +26,8 @@ from app.engineering.architecture_generation.generator import (
     GeneratedArchitecture,
     generate_candidate_architectures,
 )
+from app.engineering.adversary import Bounds, sample_with_trials, evaluate, manifest, METHOD
+from app.engineering.design_changes import propose, changes
 from app.engineering.benchmarks_loader import BENCHMARK_CATALOG, load_ieee_benchmark
 from app.engineering.cable_analysis.analyzer import analyze_cables, calculate_capacitor_compensation
 from app.engineering.canonical_model.model import ElectricalNetwork
@@ -52,6 +56,7 @@ from app.engineering.requirements.spec import (
     RawRequirementInput,
     compile_requirements,
 )
+from app.engineering.scenarios.daily import run_day
 from app.engineering.scenarios.simulator import run_operating_scenarios
 from app.engineering.short_circuit.calculator import run_short_circuit
 from app.engineering.transformer_analysis.analyzer import analyze_transformers
@@ -91,10 +96,17 @@ from app.schemas.api_schemas import (
     SaveStructuredRequirementsRequest,
     ScenarioRunRequest,
 )
+from app.services.challenge_service import run_sweep, source
 from app.services.catalog_service import STANDARDS_REGISTRY
 
 
-router = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
+def _owned_project_path(request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    project_id = request.path_params.get("project_id")
+    if project_id:
+        _assert_project_access(_get_project_or_404(db, project_id), user)
+
+
+router = APIRouter(prefix="/api", dependencies=[Depends(_owned_project_path)])
 auth_router = APIRouter(prefix="/api/auth")
 
 
@@ -543,6 +555,7 @@ def _serialize_project(db: Session, proj: Project) -> Dict[str, Any]:
                 SimulationRun.project_id == proj.id,
                 SimulationRun.model_version_id == proj.active_version_id,
                 SimulationRun.analysis_type == "load_flow",
+                SimulationRun.is_stale.is_(False),
             )
             .order_by(SimulationRun.created_at.desc())
             .first()
@@ -559,6 +572,8 @@ def _serialize_project(db: Session, proj: Project) -> Dict[str, Any]:
         "lv_voltage_kv": proj.lv_voltage_kv,
         "active_architecture_id": proj.active_architecture_id,
         "active_version_id": proj.active_version_id,
+        "spec_hash": db.query(EngineeringRequirementRecord.spec_hash).filter_by(project_id=proj.id)
+                       .order_by(EngineeringRequirementRecord.version.desc()).limit(1).scalar(),
         "status": proj.status,
         "architecture_count": arch_count,
         "verification_summary": counts,
@@ -594,32 +609,162 @@ def list_project_messages(project_id: str, db: Session = Depends(get_db), user: 
         .order_by(ProjectMessage.created_at.asc())
         .all()
     )
-    return [{"id": m.id, "role": m.role, "content": m.content, "created_at": m.created_at.isoformat()} for m in messages]
+    return [_message(m) for m in messages]
+
+
+class MessageRequest(BaseModel):
+    content: str = Field(max_length=4000)
+    run_id: str | None = Field(default=None, min_length=1, max_length=128)
+    case_index: int | None = Field(default=None, strict=True, ge=0)
+    restore_id: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 @router.post("/projects/{project_id}/messages", status_code=status.HTTP_201_CREATED)
-def create_project_message(project_id: str, payload: Dict[str, Any], db: Session = Depends(get_db), user: User = Depends(current_user)):
+def create_project_message(project_id: str, payload: MessageRequest, db: Session = Depends(get_db), user: User = Depends(current_user)):
     project = _get_project_or_404(db, project_id)
     _assert_project_access(project, user)
-    content = str(payload.get("content", "")).strip()
+    content = payload.content.strip()
+    if (payload.run_id is None) != (payload.case_index is None) or (payload.restore_id and payload.run_id):
+        raise HTTPException(422, "Choose a single source for the review.")
     if not content:
         raise HTTPException(status_code=400, detail="Message content is required.")
     user_message = ProjectMessage(project_id=project.id, role="user", content=content)
     db.add(user_message)
     db.flush()
-    latest = _serialize_project(db, project)
-    reply = (
-        f"I recorded this engineering instruction for {project.name}. "
-        f"The canonical model is currently {latest.get('status', 'draft')} with "
-        f"{latest.get('architecture_count', 0)} architecture candidate(s). "
-        "Use Requirements Studio or the engineering study actions to calculate results; numerical outputs are produced by the solver, not by chat."
-    )
-    assistant_message = ProjectMessage(project_id=project.id, role="assistant", content=reply)
-    db.add(assistant_message)
+    reply, metadata = _review_instruction(db, project, content, payload.model_dump())
+    assistant = ProjectMessage(project_id=project.id, role="assistant", content=reply, metadata_json=metadata)
+    db.add(assistant)
     _log_audit(db, project.id, "chat_message", "project_message", user_message.id, {})
     db.commit()
-    return [{"id": user_message.id, "role": user_message.role, "content": user_message.content, "created_at": user_message.created_at.isoformat()},
-            {"id": assistant_message.id, "role": assistant_message.role, "content": assistant_message.content, "created_at": assistant_message.created_at.isoformat()}]
+    return [_message(user_message), _message(assistant)]
+
+
+def _message(item):
+    return {"id": item.id, "role": item.role, "content": item.content,
+            "created_at": item.created_at.isoformat(), "review": item.metadata_json.get("review")}
+
+
+def _invalidate_spec(db, project_id, latest, current):
+    if latest and latest.spec_hash != current.spec_hash:
+        for table in (SimulationRun, VerificationRecord):
+            db.query(table).filter_by(project_id=project_id).update({"is_stale": True})
+        db.query(ArchitectureCandidate).filter_by(project_id=project_id).update(
+            {"feasibility_status": "pending", "rejection_reason": None}
+        )
+
+
+def _claim_version(db, project, expected):
+    matched = db.query(Project).filter_by(
+        id=project.id, active_version_id=expected, active_architecture_id=project.active_architecture_id
+    ).update({"updated_at": datetime.now(timezone.utc)}, synchronize_session=False)
+    if matched != 1 or not project.active_architecture_id:
+        raise HTTPException(409, "Design changed. Review the current version first.")
+
+
+def _claim_repair(db, repair, decision):
+    if db.query(RepairProposal).filter_by(id=repair.id, status="proposed").update({"status": decision}) != 1:
+        raise HTTPException(409, "Repair already decided.")
+
+
+def _review_instruction(db, project, text, payload):
+    if not project.active_architecture_id:
+        return "Instruction saved. Define requirements, generate designs and select an architecture first.", {}
+    arch, ver, net = _get_arch_and_network(db, project.active_architecture_id)
+    if arch.project_id != project.id or project.active_version_id != ver.id:
+        raise HTTPException(409, "Select the current architecture before continuing.")
+    spec = _get_latest_spec(db, project.id)
+    data = {"architecture_id": arch.id, "base_version_id": ver.id, "version": ver.version_number,
+            "spec_hash": spec.compute_hash(), "base_hash": net.compute_model_hash(),
+            "base_cost": arch.estimated_capex_usd, "instruction": text}
+    point = {}
+    if payload.get("run_id"):
+        run = _study(db, project.id, payload["run_id"])
+        if run.is_stale or run.model_version_id != ver.id or run.solver_config_json["spec_hash"] != data["spec_hash"]:
+            raise HTTPException(409, "Start a sweep on the current model and requirements.")
+        index = payload.get("case_index")
+        if type(index) is not int or not 0 <= index < len(run.result.detailed_results_json["cases"]):
+            raise HTTPException(422, "Choose a completed sample.")
+        point = run.solver_config_json["points"][index]
+        data["reference"] = f"{run.id}/{index}"
+        data["bounds"] = run.solver_config_json["bounds"]
+    if text.lower().rstrip(".?") in ("check voltage and loading", "show the voltage profile", "run load flow"):
+        data.update(state="reading", before=evaluate(net, spec, **point))
+        return f"AC operating point for {arch.name}, version {ver.version_number}.", {"review": data}
+    try:
+        if payload.get("restore_id"):
+            old = db.query(NetworkModelVersion).filter_by(id=payload["restore_id"], is_temporary=False,
+                                                         network_model_id=ver.network_model_id).first()
+            if not old:
+                raise HTTPException(404, "Version not found in this design.")
+            draft = ElectricalNetwork.model_validate(old.canonical_json)
+            if not validate_network(draft).is_valid or draft.compute_model_hash() == net.compute_model_hash():
+                raise ValueError("Choose a different, valid version of this design.")
+            cost = sum(o.unit_cost_usd or 0 for o in draft.all_components()) - sum(
+                o.unit_cost_usd or 0 for o in net.all_components())
+            data["instruction"] = f"Restore version {old.version_number} ({old.id})"
+        else:
+            draft, cost = propose(net, text)
+    except ValueError as exc:
+        return f"No model change. {exc}", {}
+    diff = compute_invalidation_diff(net, draft)
+    data.update(state="proposed", delta=changes(net, draft), cost_delta=round(cost, 2),
+                invalidated=diff.invalidated_rule_codes, draft_hash=draft.compute_model_hash(),
+                before=evaluate(net, spec, **point), after=evaluate(draft, spec, **point))
+    if data["after"]["outcome"] == "INCONCLUSIVE":
+        data["state"] = "inconclusive"
+    return (f"Version {ver.version_number} remains active. Review the calculated effects before applying. "
+            "Costs use illustrative equipment data. Protection settings are unchanged.",
+            {"review": data, "draft": draft.model_dump(mode="json")})
+
+
+@router.post("/projects/{project_id}/messages/{message_id}/{decision}")
+def decide_change(project_id: str, message_id: str, decision: str, background: BackgroundTasks, db: Session = Depends(get_db)):
+    project = _get_project_or_404(db, project_id)
+    msg = db.query(ProjectMessage).filter_by(id=message_id, project_id=project_id, role="assistant").first()
+    if not msg or decision not in ("approve", "reject"):
+        raise HTTPException(404, "Review not found.")
+    review = dict(msg.metadata_json.get("review", {}))
+    if review.get("state") != "proposed":
+        raise HTTPException(409, "This change is not pending.")
+    if decision == "reject":
+        # Serialize decisions so a stale browser cannot reject an approved version.
+        db.query(Project).filter_by(id=project_id).update({"updated_at": datetime.now(timezone.utc)})
+        db.refresh(msg)
+        if msg.metadata_json["review"]["state"] != "proposed":
+            raise HTTPException(409, "Already decided.")
+        msg.metadata_json = {"review": {**review, "state": "rejected"}}
+        _log_audit(db, project_id, "reject_change", "project_message", msg.id)
+        db.commit()
+        return _message(msg)
+    _claim_version(db, project, review["base_version_id"])
+    db.refresh(msg)
+    arch, ver, current = _get_arch_and_network(db, project.active_architecture_id)
+    spec = _get_latest_spec(db, project_id)
+    if (msg.metadata_json["review"]["state"] != "proposed" or arch.project_id != project_id
+            or arch.id != review["architecture_id"] or ver.id != review["base_version_id"]
+            or review["spec_hash"] != spec.compute_hash() or review["base_hash"] != current.compute_model_hash()
+            or review["base_cost"] != arch.estimated_capex_usd):
+        raise HTTPException(409, "The review is outdated. Preview the instruction again.")
+    draft = ElectricalNetwork.model_validate(msg.metadata_json["draft"])
+    if draft.compute_model_hash() != review["draft_hash"] or not validate_network(draft).is_valid:
+        raise HTTPException(409, "Draft validation failed. Preview again.")
+    arch.estimated_capex_usd = round(review["base_cost"] + review["cost_delta"], 2)
+    update = _change_network(db, project_id, NetworkUpdateRequest(
+        network=draft.model_dump(mode="json"), change_summary=review["instruction"]), commit=False)
+    version = db.get(NetworkModelVersion, update["version_id"])
+    accepted = ElectricalNetwork.model_validate(version.canonical_json)
+    pc = run_proofcheck(accepted, spec, estimated_capex_usd=arch.estimated_capex_usd)
+    project.status = "verified" if pc.overall_verified else "review_required"
+    review.update(state="approved", new_version=version.version_number, new_version_id=version.id,
+                  proofcheck=pc.counts, overall_verified=pc.overall_verified)
+    if "bounds" in review:
+        repeat = _queue_challenge(db, background, project_id, arch.id, version, accepted, spec,
+                                  Bounds.model_validate(review["bounds"]))
+        review["repeat_id"] = repeat.id
+    msg.metadata_json = {"review": review}
+    _log_audit(db, project.id, "approve_change", "project_message", msg.id, {"version_id": version.id})
+    _store_verification(db, arch, version, accepted, spec, pc)
+    return _message(msg)
 
 
 def _serialize_db_record(record: Any) -> Dict[str, Any]:
@@ -650,6 +795,8 @@ def export_project(project_id: str, db: Session = Depends(get_db), user: User = 
     return {
         "format": "circuitproof-project-export",
         "format_version": "1.0",
+        "messages": [_serialize_db_record(m) for m in db.query(ProjectMessage).filter_by(
+            project_id=project_id).order_by(ProjectMessage.created_at)],
         "exported_at": datetime.now(timezone.utc).isoformat(),
         "project": _serialize_project(db, proj),
         "requirements": [
@@ -796,6 +943,7 @@ def save_requirements(project_id: str, req: SaveStructuredRequirementsRequest, d
     proj.nominal_voltage_kv = spec.mv_voltage_kv or proj.nominal_voltage_kv
     proj.lv_voltage_kv = spec.lv_voltage_kv
     proj.frequency_hz = spec.frequency_hz
+    _invalidate_spec(db, project_id, latest, rec)
     _log_audit(db, project_id, "save_requirements", "requirements", rec.id, {"version": next_ver})
     db.commit()
     return {
@@ -862,6 +1010,7 @@ def interpret_requirements(project_id: str, req: NLInterpretRequest, db: Session
         proj.status = "requirements_defined"
         proj.nominal_voltage_kv = spec.mv_voltage_kv or proj.nominal_voltage_kv
         proj.lv_voltage_kv = spec.lv_voltage_kv
+        _invalidate_spec(db, project_id, latest, rec)
         _log_audit(db, project_id, "interpret_nl_requirements", "requirements", rec.id, {"mode": result.mode_used})
         db.commit()
     return result.model_dump(mode="json")
@@ -936,7 +1085,10 @@ def create_or_set_network(project_id: str, req: NetworkUpdateRequest, db: Sessio
 
 @router.put("/projects/{project_id}/network")
 def update_active_network(project_id: str, req: NetworkUpdateRequest, db: Session = Depends(get_db)):
-    """Update active network model, compute DAG diff, and selectively invalidate stale evidence."""
+    return _change_network(db, project_id, req, commit=True)
+
+
+def _change_network(db, project_id, req, *, commit):
     proj = _get_project_or_404(db, project_id)
     if not proj.active_version_id:
         return create_or_set_network(project_id, req, db)
@@ -959,6 +1111,13 @@ def update_active_network(project_id: str, req: NetworkUpdateRequest, db: Sessio
         if arch:
             arch.model_version_id = new_ver.id
 
+            arch.feasibility_status = "pending"
+            arch.rejection_reason = None
+    proj.status = "verification_pending"
+    db.query(SimulationRun).filter(
+        SimulationRun.model_version_id == prev_ver.id,
+        SimulationRun.analysis_type.in_(["adversary", "daily_study"]),
+    ).update({"is_stale": True})
     # Dependency-aware selective invalidation!
     diff = compute_invalidation_diff(prev_net, new_net)
 
@@ -991,7 +1150,7 @@ def update_active_network(project_id: str, req: NetworkUpdateRequest, db: Sessio
 
     prev_verifs = (
         db.query(VerificationRecord)
-        .filter(VerificationRecord.project_id == project_id, VerificationRecord.model_version_id == prev_ver.id)
+        .filter(VerificationRecord.project_id == project_id, VerificationRecord.model_version_id == prev_ver.id, VerificationRecord.is_stale.is_(False))
         .all()
     )
     preserved_count = 0
@@ -1055,7 +1214,10 @@ def update_active_network(project_id: str, req: NetworkUpdateRequest, db: Sessio
             "preserved_rules": diff.preserved_rule_codes,
         },
     )
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
 
     return {
         "version_id": new_ver.id,
@@ -1082,6 +1244,7 @@ def list_network_versions(project_id: str, db: Session = Depends(get_db)):
         {
             "id": v.id,
             "version_number": v.version_number,
+            "network_model_id": v.network_model_id,
             "model_hash": v.model_hash,
             "change_summary": v.change_summary,
             "created_at": v.created_at.isoformat(),
@@ -1172,6 +1335,7 @@ def _serialize_architecture(
         "id": cand.id,
         "project_id": cand.project_id,
         "model_version_id": cand.model_version_id,
+        "network_model_id": ver.network_model_id,
         "version_number": ver.version_number,
         "model_hash": ver.model_hash,
         "name": cand.name,
@@ -1227,6 +1391,115 @@ def select_architecture(architecture_id: str, db: Session = Depends(get_db), use
 # =====================================================================
 # ELECTRICAL SIMULATIONS (LOAD FLOW, SHORT CIRCUIT, PROTECTION, CONTINGENCY, OPENDSS)
 # =====================================================================
+
+def _study(db, project_id, run_id):
+    run = db.query(SimulationRun).filter_by(id=run_id, project_id=project_id, analysis_type="adversary").first()
+    if not run or not run.result:
+        raise HTTPException(404, "Study not found.")
+    return run
+
+
+def _study_summary(run, project):
+    return {"id": run.id, "status": run.status, "created_at": run.created_at.isoformat(),
+            "version": run.solver_config_json["base_version"], "version_id": run.model_version_id,
+            "current": not run.is_stale and run.model_version_id == project.active_version_id,
+            "counts": run.result.summary_json, "error": run.error_message}
+
+
+@router.post("/projects/{project_id}/challenges", status_code=202)
+def start_challenge(project_id: str, bounds: Bounds, background: BackgroundTasks, db: Session = Depends(get_db)):
+    project = _get_project_or_404(db, project_id)
+    if not project.active_architecture_id:
+        raise HTTPException(409, "Select an architecture to challenge.")
+    arch, ver, net = _get_arch_and_network(db, project.active_architecture_id)
+    if arch.project_id != project_id or project.active_version_id != ver.id:
+        raise HTTPException(409, "Reselect the architecture before starting.")
+    spec = _get_latest_spec(db, project_id)
+    run = _queue_challenge(db, background, project_id, arch.id, ver, net, spec, bounds)
+    db.commit()
+    return {"id": run.id}
+
+
+def _queue_challenge(db, background, project_id, architecture_id, ver, net, spec, bounds):
+    try:
+        config = manifest(net, spec, ver, architecture_id, bounds)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    run = _persist_simulation(db, project_id, ver.id, config["model_hash"], "adversary", "pandapower",
+                              config["engine_version"], "running", False, 0, {}, {"cases": []},
+                              config["assumptions"], config["limitations"], scenario_name=METHOD)
+    run.solver_config_json = config
+    _log_audit(db, project_id, "challenge", "simulation", run.id, config["bounds"])
+    background.add_task(run_sweep, db.get_bind(), run.id)
+    return run
+
+
+@router.get("/projects/{project_id}/challenges")
+def challenge_history(project_id: str, db: Session = Depends(get_db)):
+    project = _get_project_or_404(db, project_id)
+    runs = db.query(SimulationRun).filter_by(project_id=project_id, analysis_type="adversary").order_by(
+        SimulationRun.created_at.desc()).limit(50)
+    return [_study_summary(run, project) for run in runs if run.result]
+
+
+@router.get("/projects/{project_id}/challenges/{run_id}")
+def challenge_detail(project_id: str, run_id: str, db: Session = Depends(get_db)):
+    run = _study(db, project_id, run_id)
+    return {**_study_summary(run, _get_project_or_404(db, project_id)),
+            "config": run.solver_config_json, "cases": run.result.detailed_results_json["cases"],
+            "canonical": db.get(NetworkModelVersion, run.model_version_id).canonical_json}
+
+
+@router.post("/projects/{project_id}/challenges/{run_id}/replay/{index}")
+def replay_challenge(project_id: str, run_id: str, index: int, db: Session = Depends(get_db)):
+    run = _study(db, project_id, run_id)
+    cases = run.result.detailed_results_json["cases"]
+    if not 0 <= index < len(cases):
+        raise HTTPException(404, "Sample not found.")
+    try:
+        net, spec = source(db, run)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    case = sample_with_trials(net, spec, **run.solver_config_json["points"][index])
+    same = all(cases[index].get(k) == v for k, v in case.items())
+    _log_audit(db, project_id, "replay_challenge", "simulation", run_id, {"index": index, "matches": same})
+    db.commit()
+    return {"matches": same, "case": case, "reference": cases[index]["reference"]}
+
+
+@router.post("/architectures/{architecture_id}/daily-study")
+def daily_study(architecture_id: str, sun: float = Query(1, ge=0, le=1.2),
+                wind: float = Query(8, ge=0, le=35), demand: float = Query(1, gt=0, le=2),
+                db: Session = Depends(get_db), user: User = Depends(current_user)):
+    arch, version, network = _check_arch_access(db, architecture_id, user)
+    spec = _get_latest_spec(db, arch.project_id)
+    base_hash = network.compute_model_hash()
+    limits = spec.constraints
+    for bus in network.buses:
+        bus.v_min_pu, bus.v_max_pu = limits.v_min_pu, limits.v_max_pu
+    for item in [*network.cables, *network.lines]:
+        item.max_loading_percent = min(item.max_loading_percent, limits.max_cable_loading_percent)
+    for item in network.transformers:
+        item.max_loading_percent = min(item.max_loading_percent, limits.max_transformer_loading_percent)
+    started = time.perf_counter()
+    try:
+        rows = run_day(network, sun, wind, demand)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    summary = {"hours": len(rows), "hours_with_violations": sum(bool(row["violations"]) for row in rows),
+               "balanced": all(row["balanced"] for row in rows)}
+    run = _persist_simulation(
+        db, arch.project_id, version.id, base_hash, "daily_study", "pandapower", pandapower.__version__,
+        "completed", True, (time.perf_counter() - started) * 1000, summary, {"hours": rows},
+        [*network.assumptions, "Illustrative hourly demand and resource profiles."],
+        ["Balanced hourly steady states. No measured weather, transient or protection study."],
+        scenario_name="illustrative-day-v1",
+    )
+    run.solver_config_json = {"sun": sun, "wind": wind, "demand": demand, "algorithm": "nr",
+                              "spec_hash": spec.compute_hash(), "constraints": limits.model_dump(mode="json")}
+    db.commit()
+    return rows
+
 
 @router.post("/architectures/{architecture_id}/load-flow")
 def run_load_flow_endpoint(architecture_id: str, algorithm: str = "nr", db: Session = Depends(get_db), user: User = Depends(current_user)):
@@ -1477,6 +1750,7 @@ def optimize_project_endpoint(
         db_c = db.query(ArchitectureCandidate).filter(ArchitectureCandidate.id == rc.architecture_id).first()
         if db_c:
             db_c.feasibility_status = "feasible"
+            db_c.rejection_reason = None
     for rej in opt.rejected_candidates:
         db_c = db.query(ArchitectureCandidate).filter(ArchitectureCandidate.id == rej.architecture_id).first()
         if db_c:
@@ -1497,8 +1771,11 @@ def optimize_project_endpoint(
     )
     db.add(run_rec)
     db.flush()
-    proj.status = "optimized"
-    _log_audit(db, project_id, "optimize_design", "optimization_run", run_rec.id, {"best_id": opt.best_architecture_id})
+    proj.status = "optimized" if opt.status == "optimal" else "review_required"
+    _log_audit(db, project_id, "optimize_design", "optimization_run", run_rec.id, {
+        "best_id": opt.best_architecture_id, "spec_hash": spec.compute_hash(),
+        "candidate_versions": {c.id: c.model_version_id for c in cands_db},
+    })
     db.commit()
     return opt.model_dump(mode="json")
 
@@ -1540,11 +1817,16 @@ def verify_architecture_endpoint(architecture_id: str, db: Session = Depends(get
     spec = _get_latest_spec(db, arch.project_id)
     pc = run_proofcheck(net, spec, estimated_capex_usd=arch.estimated_capex_usd)
 
-    # Clear non-stale records for this exact model version and replace with fresh immutable evidence
+    return _store_verification(db, arch, ver, net, spec, pc)
+
+
+def _store_verification(db, arch, ver, net, spec, pc):
+    # Retain previous records for immutable evidence references.
+    db.flush()
     db.query(VerificationRecord).filter(
         VerificationRecord.project_id == arch.project_id,
         VerificationRecord.model_version_id == ver.id,
-    ).delete()
+    ).update({"is_stale": True})
 
     stored_ids: Dict[str, str] = {}
     for rec in pc.records:
@@ -1648,10 +1930,11 @@ def get_architecture_verification(architecture_id: str, db: Session = Depends(ge
 
 
 @router.get("/evidence/{evidence_id}")
-def get_evidence_record(evidence_id: str, db: Session = Depends(get_db)):
+def get_evidence_record(evidence_id: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
     r = db.query(VerificationRecord).filter(VerificationRecord.id == evidence_id).first()
     if not r:
         raise HTTPException(status_code=404, detail=f"Evidence '{evidence_id}' not found.")
+    _assert_project_access(_get_project_or_404(db, r.project_id), user)
     return {
         "id": r.id,
         "project_id": r.project_id,
@@ -1715,6 +1998,7 @@ def generate_repairs_endpoint(architecture_id: str, db: Session = Depends(get_db
             verification_before_json=prop.before_counts,
             verification_after_json=prop.after_counts,
             simulation_delta_json={
+                "spec_hash": spec.compute_hash(),
                 "resolved_violation": prop.resolved_violation,
                 "all_checks_passed": prop.all_checks_passed,
                 "expected_impact": prop.expected_impact,
@@ -1793,6 +2077,14 @@ def accept_repair_proposal(proposal_id: str, db: Session = Depends(get_db), user
     if not prop_ver:
         raise HTTPException(status_code=404, detail="Proposed network version missing.")
 
+    if (rp.status != "proposed" or not prop_ver.is_temporary
+            or proj.active_version_id != rp.source_model_version_id
+            or rp.simulation_delta_json.get("spec_hash") != _get_latest_spec(db, proj.id).compute_hash()):
+        raise HTTPException(409, "Repair superseded. Generate proposals on the current design.")
+    _claim_version(db, proj, rp.source_model_version_id)
+    _claim_repair(db, rp, "accepted")
+    db.query(SimulationRun).filter_by(model_version_id=proj.active_version_id).update({"is_stale": True})
+    db.query(VerificationRecord).filter_by(model_version_id=proj.active_version_id).update({"is_stale": True})
     # Promote temporary version to official version & re-verify
     prop_ver.is_temporary = False
     net_model = db.query(NetworkModel).filter(NetworkModel.id == prop_ver.network_model_id).first()
@@ -1805,40 +2097,17 @@ def accept_repair_proposal(proposal_id: str, db: Session = Depends(get_db), user
         if arch:
             arch.model_version_id = prop_ver.id
             arch.estimated_capex_usd = rp.revised_capex_usd
+            arch.feasibility_status = "pending"
+            arch.rejection_reason = None
 
     rp.status = "accepted"
     # Re-run ProofCheck on newly accepted version and persist evidence
     spec = _get_latest_spec(db, proj.id)
     net = ElectricalNetwork.model_validate(prop_ver.canonical_json)
     pc = run_proofcheck(net, spec, estimated_capex_usd=rp.revised_capex_usd)
-    for rec in pc.records:
-        db.add(
-            VerificationRecord(
-                project_id=proj.id,
-                model_version_id=prop_ver.id,
-                requirement_id=rec.requirement_id,
-                rule_code=rec.rule_code,
-                category=rec.category,
-                status=rec.status.value,
-                input_model_hash=rec.input_model_hash,
-                input_parameters_json=rec.input_parameters,
-                calculation_engine=rec.calculation_engine,
-                engine_version=rec.engine_version,
-                solver_config_json=rec.solver_configuration,
-                calculated_value=rec.calculated_value,
-                units=rec.units,
-                acceptance_threshold=rec.acceptance_threshold,
-                tolerance=rec.tolerance,
-                numerical_margin=rec.numerical_margin,
-                explanation=rec.explanation,
-                limitations_json=rec.limitations,
-                evidence_hash=rec.evidence_hash,
-                is_stale=False,
-            )
-        )
-
+    proj.status = "verified" if pc.overall_verified else "review_required"
     _log_audit(db, proj.id, "accept_repair_proposal", "repair_proposal", rp.id, {"new_version": prop_ver.version_number})
-    db.commit()
+    _store_verification(db, arch, prop_ver, net, spec, pc)
     return {
         "status": "accepted",
         "active_version_id": prop_ver.id,
@@ -1853,8 +2122,8 @@ def reject_repair_proposal(proposal_id: str, db: Session = Depends(get_db), user
     rp = db.query(RepairProposal).filter(RepairProposal.id == proposal_id).first()
     if not rp:
         raise HTTPException(status_code=404, detail=f"Repair proposal '{proposal_id}' not found.")
-    rp.status = "rejected"
     _assert_project_access(_get_project_or_404(db, rp.project_id), user)
+    _claim_repair(db, rp, "rejected")
     _log_audit(db, rp.project_id, "reject_repair_proposal", "repair_proposal", rp.id)
     db.commit()
     return {"id": rp.id, "status": "rejected"}
@@ -1873,7 +2142,9 @@ def create_report(project_id: str, req: ReportExportRequest, db: Session = Depen
     arch_id = req.architecture_id or proj.active_architecture_id
     if not arch_id:
         raise HTTPException(status_code=400, detail="Select an architecture before exporting a report.")
-    arch, ver, net = _get_arch_and_network(db, arch_id)
+    arch, ver, net = _get_arch_and_network(db, arch_id, user)
+    if arch.project_id != project_id:
+        raise HTTPException(404, "Architecture not found.")
 
     lf = run_load_flow(net, v_min_override_pu=spec.constraints.v_min_pu, v_max_override_pu=spec.constraints.v_max_pu)
     sc = run_short_circuit(net)
@@ -1885,7 +2156,7 @@ def create_report(project_id: str, req: ReportExportRequest, db: Session = Depen
 
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     ext = req.report_format.lower()
-    fname = f"circuitproof_{project_id[:8]}_v{ver.version_number}_{ver.model_hash[:8]}.{ext}"
+    fname = f"circuitproof_{project_id[:8]}_v{ver.version_number}_{ver.model_hash[:8]}_{secrets.token_hex(5)}.{ext}"
     fpath = REPORTS_DIR / fname
 
     if ext == "pdf":
@@ -1990,6 +2261,7 @@ def run_ieee_cross_validation(case_id: str):
     cv = run_opendss_cross_validation(net, pandapower_lf=lf)
     return {
         "benchmark": case_id,
+        "metadata": next(m.model_dump() for m in BENCHMARK_CATALOG if m.case_id == case_id.strip().lower()),
         "bus_count": len(net.buses),
         "load_flow": lf.model_dump(mode="json"),
         "cross_validation": cv.model_dump(mode="json"),
@@ -2002,15 +2274,15 @@ def get_project_audit_logs(project_id: str, db: Session = Depends(get_db)):
     logs = db.query(AuditLog).filter(AuditLog.project_id == project_id).order_by(AuditLog.created_at.desc()).limit(100).all()
     return [
         {
-            "id": l.id,
-            "actor": l.actor,
-            "action": l.action,
-            "entity_type": l.entity_type,
-            "entity_id": l.entity_id,
-            "details": l.details_json,
-            "created_at": l.created_at.isoformat(),
+            "id": log.id,
+            "actor": log.actor,
+            "action": log.action,
+            "entity_type": log.entity_type,
+            "entity_id": log.entity_id,
+            "details": log.details_json,
+            "created_at": log.created_at.isoformat(),
         }
-        for l in logs
+        for log in logs
     ]
 
 
